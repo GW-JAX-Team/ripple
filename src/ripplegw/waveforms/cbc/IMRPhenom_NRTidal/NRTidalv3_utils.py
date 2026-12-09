@@ -4,6 +4,7 @@
 """by Robin Chan"""
 
 import jax.numpy as jnp
+import numpy as np
 from jaxtyping import Array, Float
 
 from ripplegw.constants import MTSUN, PI, TWO_PI
@@ -558,15 +559,15 @@ def changePhase_if_min(f, NRTidalv3_phase, valid):
 
 
 def general_planck_taper(x, y1, y2):
-    return jnp.where(
-        x < y1,
-        0,
-        jnp.where(
-            x > y2,
-            1,
-            1.0 / (jnp.exp((y2 - y1) / (x - y1) + (y2 - y1) / (x - y2)) + 1.0),
-        ),
-    )
+    width = y2 - y1
+    # exp(z) overflows above z_max (709 in float64, 88 in float32), i.e. within width / z_max above y1,
+    # where the taper is below 1e-307 (float32: 1e-37); treat those points as outside the window.
+    z_max = float(np.floor(np.log(np.finfo(jnp.result_type(x, y1, y2)).max)))
+    inside = (x > y1 + width / z_max) & (x < y2)
+    # Evaluate the exponent only inside the window so autodiff never sees an overflow or a zero denominator.
+    x_in = jnp.where(inside, x, 0.5 * (y1 + y2))
+    z = width / (x_in - y1) + width / (x_in - y2)
+    return jnp.where(inside, 1.0 / (jnp.exp(z) + 1.0), jnp.where(x >= y2, 1.0, 0.0))
 
 
 def get_tidal_phase(
