@@ -902,8 +902,10 @@ def IMRPhenomXWignerdCoefficients_cosbeta(
         tuple[float or array, float or array]: (cos(beta/2), sin(beta/2)), both always non-negative.
     """
     # Note that the results here are indeed always non-negative
-    cos_beta_half = jnp.sqrt(jnp.abs(1.0 + cos_beta) / 2.0)  # cos(beta/2)
-    sin_beta_half = jnp.sqrt(jnp.abs(1.0 - cos_beta) / 2.0)  # sin(beta/2)
+    # Floor at tiny: at cos_beta = -1 or +1, sqrt'(0) = inf would make the gradient NaN.
+    tiny = jnp.finfo(jnp.result_type(cos_beta, float)).tiny
+    cos_beta_half = jnp.sqrt(jnp.maximum(jnp.abs(1.0 + cos_beta) / 2.0, tiny))
+    sin_beta_half = jnp.sqrt(jnp.maximum(jnp.abs(1.0 - cos_beta) / 2.0, tiny))
 
     return cos_beta_half, sin_beta_half
 
