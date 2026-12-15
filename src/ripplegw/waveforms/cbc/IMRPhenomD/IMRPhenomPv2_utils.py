@@ -82,9 +82,18 @@ def convert_spins(
     chi1_l = s1z  # Dimensionless aligned spin on BH 1
     chi2_l = s2z  # Dimensionless aligned spin on BH 2
 
+    # Floor sqrt at tiny: sqrt'(0) = inf gives NaN gradients at zero in-plane spin.
+    tiny = jnp.finfo(jnp.result_type(s1x, s1y, s2x, s2y, float)).tiny
+
+    def arccos(x):
+        # arccos as atan2(sqrt(1 - x^2), x), floored so the derivative at x = +-1 is 0.
+        return jnp.arctan2(
+            jnp.sqrt(jnp.maximum((1.0 - x) * (1.0 + x), tiny)) - jnp.sqrt(tiny), x
+        )
+
     # Magnitude of the spin projections in the orbital plane
-    S1_perp = m1_2 * jnp.sqrt(s1x**2 + s1y**2)
-    S2_perp = m2_2 * jnp.sqrt(s2x**2 + s2y**2)
+    S1_perp = m1_2 * jnp.sqrt(jnp.maximum(s1x**2 + s1y**2, tiny))
+    S2_perp = m2_2 * jnp.sqrt(jnp.maximum(s2x**2 + s2y**2, tiny))
 
     A1 = 2 + (3 * m2) / (2 * m1)
     A2 = 2 + (3 * m1) / (2 * m2)
@@ -103,13 +112,14 @@ def convert_spins(
     J0z_sf = L0 + m1_2 * s1z + m2_2 * s2z
     J0 = jnp.sqrt(J0x_sf * J0x_sf + J0y_sf * J0y_sf + J0z_sf * J0z_sf)
 
-    thetaJ_sf = jnp.arccos(J0z_sf / J0)
+    thetaJ_sf = arccos(J0z_sf / J0)
 
     no_inplane_J0 = (jnp.abs(J0x_sf) < MAX_TOL_ATAN) & (jnp.abs(J0y_sf) < MAX_TOL_ATAN)
     phiJ_sf: FloatLike = jnp.where(
         no_inplane_J0,
         jnp.pi / 2.0 - phiRef,  # This is the aligned-spin case
-        jnp.arctan2(J0y_sf, J0x_sf),
+        # Keep atan2 off (0, 0), where its derivative is NaN even when unused.
+        jnp.arctan2(J0y_sf, jnp.where(no_inplane_J0, 1.0, J0x_sf)),
     )
 
     phi_aligned = -phiJ_sf
@@ -127,7 +137,9 @@ def convert_spins(
     tmp_x, tmp_y, tmp_z = ROTATEZ(-phiJ_sf, tmp_x, tmp_y, tmp_z)
     tmp_x, tmp_y, tmp_z = ROTATEY(-thetaJ_sf, tmp_x, tmp_y, tmp_z)
 
-    kappa = -jnp.arctan2(tmp_y, tmp_x)
+    # Face-on aligned spins put atan2 at (0, 0), where its derivative is NaN.
+    at_origin = (tmp_x == 0.0) & (tmp_y == 0.0)
+    kappa = -jnp.arctan2(tmp_y, jnp.where(at_origin, 1.0, tmp_x))
 
     # Then we determine alpha0, by rotating LN
     tmp_x, tmp_y, tmp_z = 0, 0, 1
@@ -139,7 +151,7 @@ def convert_spins(
     alpha0: FloatLike = jnp.where(
         no_inplane_LN,
         jnp.pi,  # This is the aligned-spin case
-        jnp.arctan2(tmp_y, tmp_x),
+        jnp.arctan2(tmp_y, jnp.where(no_inplane_LN, 1.0, tmp_x)),
     )
 
     # Finally we determine thetaJ, by rotating N
@@ -148,7 +160,7 @@ def convert_spins(
     tmp_x, tmp_y, tmp_z = ROTATEY(-thetaJ_sf, tmp_x, tmp_y, tmp_z)
     tmp_x, tmp_y, tmp_z = ROTATEZ(kappa, tmp_x, tmp_y, tmp_z)
     Nx_Jf, Nz_Jf = tmp_x, tmp_z
-    thetaJN = jnp.arccos(Nz_Jf)
+    thetaJN = arccos(Nz_Jf)
 
     # Finally, we need to redefine the polarizations:
     # PhenomP's polarizations are defined following Arun et al (arXiv:0810.5336)
@@ -248,7 +260,11 @@ def WignerdCoefficients(
     s2 = s**2
     cos_beta = 1.0 / (1.0 + s2) ** 0.5
     cos_beta_half = ((1.0 + cos_beta) / 2.0) ** 0.5  # cos(beta/2)
-    sin_beta_half = ((1.0 - cos_beta) / 2.0) ** 0.5  # sin(beta/2)
+    # sqrt'(0) = inf at aligned spins; floor at 2 tiny, as XLA flushes tiny / 2 to 0.
+    tiny = jnp.finfo(jnp.result_type(cos_beta, float)).tiny
+    sin_beta_half = (
+        jnp.maximum(1.0 - cos_beta, 2.0 * tiny) / 2.0
+    ) ** 0.5  # sin(beta/2)
 
     return cos_beta_half, sin_beta_half
 
@@ -389,8 +405,10 @@ def FinalSpin_inplane(
     q_factor = m1 / M
     af_parallel = FinalSpin0815(eta, chi1_l, chi2_l)
     Sperp = chip * q_factor * q_factor
+    # Floor at tiny: sqrt'(0) = inf where chip and af_parallel are both 0.
+    tiny = jnp.finfo(jnp.result_type(Sperp, af_parallel, float)).tiny
     af = jnp.copysign(1.0, af_parallel) * jnp.sqrt(
-        Sperp * Sperp + af_parallel * af_parallel
+        jnp.maximum(Sperp * Sperp + af_parallel * af_parallel, tiny)
     )
     return af
 
