@@ -30,10 +30,10 @@ repos:
     hooks:
       - id: ruff-check
         args: ["--fix"]
-        files: ^(src|tests|docs)/
+        files: ^(src|tests|docs|benchmarks)/
         types_or: [python, pyi]
       - id: ruff-format
-        files: ^(src|tests|docs)/
+        files: ^(src|tests|docs|benchmarks)/
         types_or: [python, pyi]
 
   - repo: https://github.com/astral-sh/ty-pre-commit

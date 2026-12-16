@@ -1,6 +1,6 @@
 #!/bin/bash
 # Submit ripple timing benchmarks as a HTCondor DAG.
-# Usage: bash timings/submit_condor.sh  (from anywhere)
+# Usage: bash benchmarks/submit_condor.sh  (from anywhere)
 
 set -e
 
@@ -29,7 +29,7 @@ DAG_FILE="${OUTDIR}/ripple_timings.dag"
 # Adjust the requirements line to match your cluster's GPU ClassAd attribute.
 cat > "${TIMING_SUB}" << EOF
 executable = ${UV}
-arguments  = run --extra cuda ripple-benchmark \$(MODEL) --device gpu --n-waveforms ${N_WAVEFORMS} --n-runs ${N_RUNS} --precision \$(PRECISION)
+arguments  = run --extra cuda python benchmarks/timing.py \$(MODEL) --device gpu --n-waveforms ${N_WAVEFORMS} --n-runs ${N_RUNS} --precision \$(PRECISION)
 initialdir = ${REPO_DIR}
 output     = ${OUTDIR}/\$(MODEL)_\$(PRECISION)-\$(ClusterId).\$(ProcId).out
 error      = ${OUTDIR}/\$(MODEL)_\$(PRECISION)-\$(ClusterId).\$(ProcId).err
@@ -45,7 +45,7 @@ EOF
 # --- postprocess submit file ---
 cat > "${POSTPROCESS_SUB}" << EOF
 executable = ${UV}
-arguments  = run --group test python src/ripplegw/benchmarks/timings/postprocess.py
+arguments  = run --group test python benchmarks/postprocess.py
 initialdir = ${REPO_DIR}
 output     = ${OUTDIR}/postprocess-\$(ClusterId).\$(ProcId).out
 error      = ${OUTDIR}/postprocess-\$(ClusterId).\$(ProcId).err

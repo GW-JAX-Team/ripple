@@ -97,5 +97,5 @@ uv run pre-commit run --all-files
 
 Run the selected reference sweep when the model or its adapter changes; see [Run Reference Checks](run_reference_checks.md).
 Update the README only for a new user-visible capability.
-Timing support is usually automatic for CBC models; inspect `src/ripplegw/benchmarks/timings/timing.py` when the parameter set is unusual.
+Timing support is usually automatic for CBC models; inspect `benchmarks/timing.py` when the parameter set is unusual.
 Changes needed by Jim belong in its separate repository and pull request.

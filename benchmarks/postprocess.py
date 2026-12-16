@@ -1,7 +1,7 @@
 """
 Postprocessing utilities for visualizing waveform timing benchmarks.
 
-Reads timing JSON files from timings/results and creates comparison bar charts
+Reads timing JSON files from benchmarks/outdir and creates comparison bar charts
 for different waveform approximants, comparing float32 vs float64 performance.
 """
 
@@ -23,7 +23,7 @@ except ImportError:
 else:
     plt = _plt
 
-_TIMINGS_DIR = Path(__file__).parent.parent.parent.parent.parent / "timings"
+_TIMINGS_DIR = Path(__file__).parent
 DEFAULT_RESULTS_DIR = _TIMINGS_DIR / "outdir"
 DEFAULT_OUTPUT_DIR = _TIMINGS_DIR / "figures"
 

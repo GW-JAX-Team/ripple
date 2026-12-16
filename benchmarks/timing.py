@@ -16,13 +16,13 @@ import jax
 import jax.numpy as jnp
 
 import ripplegw
-from ripplegw.benchmarks.utils import (
+from ripplegw.conversions import ms_to_Mc_eta
+from utils import (
     generate_bbh_parameters,
     generate_bns_parameters,
     get_device_name,
     get_git_hash,
 )
-from ripplegw.conversions import ms_to_Mc_eta
 
 logger = logging.getLogger(__name__)
 
@@ -353,9 +353,7 @@ def run_timing(args):
     if args.output:
         output_path = Path(args.output)
     else:
-        outdir = (
-            Path(__file__).parent.parent.parent.parent.parent / "timings" / "outdir"
-        )
+        outdir = Path(__file__).parent / "outdir"
         outdir.mkdir(exist_ok=True)
         filename = f"{args.waveform}_{device_name}_{args.precision}.json"
         output_path = outdir / filename
@@ -385,7 +383,7 @@ def get_waveform_type(waveform):
     metadata = ripplegw.get_waveform_metadata(waveform)
     if metadata.get("source_type") != "cbc":
         raise ValueError(
-            f"ripple-benchmark only times CBC waveforms (the shared "
+            f"benchmarks/timing.py only times CBC waveforms (the shared "
             f"M_c/eta/spins/d_L/phase_c/iota parameterisation); {waveform!r} "
             f"has source_type={metadata.get('source_type')!r} and isn't supported."
         )

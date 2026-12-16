@@ -55,7 +55,6 @@ doc = [
 ]
 
 [project.scripts]
-ripple-benchmark = "ripplegw.benchmarks.timings.timing:main"
 ripplegw-fetch-ephemeris = "ripplegw.waveforms.cw.ephemeris:main"
 
 [project.urls]
@@ -87,8 +86,8 @@ markers = [
 ]
 
 [tool.ruff]
-# Classify the installed package separately from third-party dependencies.
-src = ["src"]
+# Classify the installed package and the benchmark scripts as first-party.
+src = ["src", "benchmarks"]
 
 [tool.ruff.lint]
 extend-select = ["E402"]
