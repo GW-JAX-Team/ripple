@@ -11,7 +11,7 @@ Apply the rules to the code you write or change; leave other code alone unless a
   - tests: `uv run --group test pytest <path>`.
     Run only the tests that cover your change, not the whole suite: integration and cross-validation tests are expensive (see the repo section), and CI runs them.
   - lint and type checks: `uv run --group test pre-commit run --all-files`
-  - docs: `uv run --group doc python docs/gen_api.py`, then `uv run --group doc zensical serve -f _zensical_build.toml`
+  - docs: build them as `.github/workflows/docs.yml` does, with `uv run --group doc`
 - When you change dependencies, run `uv lock`.
 - **Required:** every package that `src/` imports is declared in `pyproject.toml`.
 - Write each commit message as one Conventional Commits line (`fix(scope): subject`), with no body; one logical change per commit.
@@ -81,10 +81,10 @@ Apply the rules to the code you write or change; leave other code alone unless a
 ## ripple
 
 - Pull requests target `ripple-dev`.
-- Don't add detector response, PSDs, likelihoods or inference to ripple; they belong to the caller (see [Architecture](docs/dev/architecture.md)).
+- Don't add detector response, PSDs, likelihoods or inference to ripple; they belong to the caller (see the developer docs in `docs/dev/`).
 - **Required:** build waveforms only through `ripplegw.waveform(name, **config)`, and register each waveform class with `@register`.
 - A ported waveform matches its source implementation to machine precision, or the pull request explains the difference.
-  Per-waveform thresholds are in [Reference Comparisons and Limits](docs/dev/reference_comparisons_and_limits.md).
+  Per-waveform thresholds are in the developer docs.
 - Don't run all of `tests/integration/`, which compiles every registered waveform; select the waveforms you changed with `-k <name>`.
-  Run `tests/cross_validation/` for one waveform at a time: `uv run --group test --group cross-validation python -m tests.cross_validation.submit --scheduler local --waveform <name>`.
+  Run `tests/cross_validation/` for one waveform at a time, as the developer docs describe.
 - For waveform code, compare with the base branch on GPU as well as CPU.
