@@ -1986,10 +1986,12 @@
 
 <h1 id="benchmarking">Benchmarking<a class="headerlink" href="#benchmarking" title="Permanent link">¤</a></h1>
 <p>This page shows how to benchmark waveform generation in ripple.</p>
-<p>The recommended workflow is to use the maintained scripts in <code>timings/</code>, which run benchmarks and postprocessing for you.</p>
+<p>The recommended workflow is to use the maintained scripts in <code>benchmarks/</code>, which run benchmarks and postprocessing for you.</p>
 <h2 id="1-run-a-benchmark">1. Run a benchmark<a class="headerlink" href="#1-run-a-benchmark" title="Permanent link">¤</a></h2>
-<p>ripple installs the <code>ripple-benchmark</code> command, which times waveform generation for a chosen approximant.</p>
-<div class="highlight"><pre><span></span><code>ripple-benchmark<span class="w"> </span>IMRPhenomXAS<span class="w"> </span><span class="se">\</span>
+<p>The repository script <code>benchmarks/timing.py</code> (not installed with the package) times waveform generation for a chosen approximant.
+Run it from the repository root.
+GPU runs need <code>uv run --extra cuda</code>.</p>
+<div class="highlight"><pre><span></span><code>uv<span class="w"> </span>run<span class="w"> </span>--extra<span class="w"> </span>cuda<span class="w"> </span>python<span class="w"> </span>benchmarks/timing.py<span class="w"> </span>IMRPhenomXAS<span class="w"> </span><span class="se">\</span>
 <span class="w">  </span>--device<span class="w"> </span>gpu<span class="w"> </span><span class="se">\</span>
 <span class="w">  </span>--precision<span class="w"> </span>float64<span class="w"> </span><span class="se">\</span>
 <span class="w">  </span>--n-waveforms<span class="w"> </span><span class="m">20000</span><span class="w"> </span><span class="se">\</span>
@@ -1999,19 +2001,19 @@
 <span class="w">  </span>--f-max<span class="w"> </span><span class="m">2048</span>.0<span class="w"> </span><span class="se">\</span>
 <span class="w">  </span>--f-ref<span class="w"> </span><span class="m">50</span>.0
 </code></pre></div>
-<p>By default, results are written to <code>timings/outdir/&lt;waveform&gt;_&lt;device&gt;_&lt;precision&gt;.json</code>.</p>
+<p>By default, results are written to <code>benchmarks/outdir/&lt;waveform&gt;_&lt;device&gt;_&lt;precision&gt;.json</code>.</p>
 <h2 id="2-recommended-script-workflows">2. Recommended script workflows<a class="headerlink" href="#2-recommended-script-workflows" title="Permanent link">¤</a></h2>
 <h3 id="local-cpu-smoke-test-postprocessing">Local CPU smoke test + postprocessing<a class="headerlink" href="#local-cpu-smoke-test-postprocessing" title="Permanent link">¤</a></h3>
 <p>From the repository root:</p>
-<div class="highlight"><pre><span></span><code>bash<span class="w"> </span>timings/test.sh
+<div class="highlight"><pre><span></span><code>bash<span class="w"> </span>benchmarks/test.sh
 </code></pre></div>
 <p>This runs a small benchmark sweep and then automatically runs postprocessing.</p>
 <h3 id="slurm-gpu-batch-postprocessing">Slurm GPU batch + postprocessing<a class="headerlink" href="#slurm-gpu-batch-postprocessing" title="Permanent link">¤</a></h3>
-<div class="highlight"><pre><span></span><code>bash<span class="w"> </span>timings/submit_slurm.sh
+<div class="highlight"><pre><span></span><code>bash<span class="w"> </span>benchmarks/submit_slurm.sh
 </code></pre></div>
 <p>This submits one job per <code>(model, precision)</code> pair and then submits a dependent postprocessing job.</p>
 <h3 id="htcondor-dag-postprocessing">HTCondor DAG + postprocessing<a class="headerlink" href="#htcondor-dag-postprocessing" title="Permanent link">¤</a></h3>
-<div class="highlight"><pre><span></span><code>bash<span class="w"> </span>timings/submit_condor.sh
+<div class="highlight"><pre><span></span><code>bash<span class="w"> </span>benchmarks/submit_condor.sh
 </code></pre></div>
 <p>This generates a DAG, submits all timing jobs, and runs postprocessing after all timing jobs complete.</p>
 <h2 id="3-understand-the-timing-output">3. Understand the timing output<a class="headerlink" href="#3-understand-the-timing-output" title="Permanent link">¤</a></h2>
@@ -2023,12 +2025,13 @@
 <li>mean waveforms per second</li>
 </ul>
 <p>For fair comparisons, use the timed runs and treat the first run separately.</p>
-<p>The postprocessing step creates bar plots for:</p>
+<p>Postprocessing requires matplotlib from the <code>test</code> group (<code>uv run --group test python benchmarks/postprocess.py</code>).
+The postprocessing step creates bar plots for:</p>
 <ul>
 <li>time per waveform</li>
 <li>throughput (waveforms per second)</li>
 </ul>
-<p>By default, generated figures are written to <code>timings/figures</code>.</p>
+<p>By default, generated figures are written to <code>benchmarks/figures</code>.</p>
 
 
 
