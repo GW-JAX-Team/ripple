@@ -22,7 +22,7 @@ ALL_WAVEFORMS = ripplegw.list_waveforms()
 _ACCURACY_COVERED = set(ripplegw.list_waveforms(is_precessing=True)) | set(
     ripplegw.list_waveforms(is_tidal=True)
 )
-_JIT_VMAP_WAVEFORMS = slow_for(ALL_WAVEFORMS, _ACCURACY_COVERED)
+_JIT_VMAP_WAVEFORMS = slow_for(ALL_WAVEFORMS, _ACCURACY_COVERED | HIGHER_MODE_WAVEFORMS)
 
 
 def _batch(params: dict, batch_size: int) -> dict:
