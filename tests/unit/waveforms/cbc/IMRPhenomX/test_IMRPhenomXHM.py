@@ -23,3 +23,10 @@ def _modes(m1, m2, chi1z, chi2z, mf):
 def test_negative_amplitude_is_clamped(binary, mode, mf):
     h = _modes(*binary, jnp.append(jnp.linspace(0.005, 0.3, 300), mf))[mode]
     assert jnp.abs(h[-1]) < 1e-9 * jnp.abs(h).max()
+
+
+def test_modes_end_at_fcut():
+    modes = _modes(40.0, 30.0, 0.2, 0.1, jnp.array([0.1, 0.299, 0.301, 0.35]))
+    for h in modes.values():
+        assert jnp.all(h[:2] != 0)
+        assert jnp.all(h[2:] == 0)
