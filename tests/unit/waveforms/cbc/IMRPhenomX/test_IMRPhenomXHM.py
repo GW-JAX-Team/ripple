@@ -13,6 +13,7 @@ def _modes(m1, m2, chi1z, chi2z, mf):
     return XLALSimIMRPhenomXHMGethlmModes(mf, pWF22, 0.3, modes)
 
 
+@pytest.mark.slow
 @pytest.mark.parametrize(
     "binary, mode, mf",
     [
@@ -25,8 +26,16 @@ def test_negative_amplitude_is_clamped(binary, mode, mf):
     assert jnp.abs(h[-1]) < 1e-9 * jnp.abs(h).max()
 
 
-def test_modes_end_at_fcut():
-    modes = _modes(40.0, 30.0, 0.2, 0.1, jnp.array([0.1, 0.299, 0.301, 0.35]))
+@pytest.mark.slow
+@pytest.mark.parametrize(
+    "binary, mf",
+    [
+        ((40.0, 30.0, 0.2, 0.1), [0.1, 0.299, 0.301, 0.35]),
+        ((30.0, 25.0, 0.995, 0.995), [0.1, 0.329, 0.331, 0.35]),
+    ],
+)
+def test_modes_end_at_fcut(binary, mf):
+    modes = _modes(*binary, jnp.array(mf))
     for h in modes.values():
         assert jnp.all(h[:2] != 0)
         assert jnp.all(h[2:] == 0)
