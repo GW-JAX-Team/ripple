@@ -49,8 +49,6 @@ from ripplegw.waveforms.cbc.IMRPhenomX.IMRPhenomXAS import (
     get_mergerringdown_Amp,
 )
 
-_FALSE_ZERO = 1e-15  # LAL's value for a negative reconstructed amplitude
-
 type PNCoefficient = FloatLike | ComplexLike
 type PNCoefficients = tuple[
     PNCoefficient,
@@ -2530,7 +2528,7 @@ def _compute_32_hlm(
             amp_ins(Mf),
             jnp.where(Mf < fIM, amp_inter(Mf), amp_rd(Mf)),
         )
-        amp = jnp.where(amp < 0.0, _FALSE_ZERO, amp)
+        amp = jnp.where(amp < 0.0, 0.0, amp)  # LAL clamps negative amplitudes
         ph: FloatLike = jnp.where(
             Mf < fMatchIN,
             phase_ins(Mf),
@@ -6609,7 +6607,7 @@ def xhm_amp_noModeMixing(
     amp_r = jax.vmap(rd_amp)(Mf)
 
     result = jnp.where(Mf < fIN, amp_i, jnp.where(Mf < fIM, amp_m, amp_r))
-    return jnp.where(result < 0.0, _FALSE_ZERO, result)
+    return jnp.where(result < 0.0, 0.0, result)  # LAL clamps negative amplitudes
 
 
 # ---------------------------------------------------------------------------
