@@ -6741,7 +6741,9 @@ def XLALSimIMRPhenomXHMGethlmModes(
             # This matches LAL's phi0-dependent mode phases (eq. 2364/2368 LALSimIMRPhenomXHM.c).
             hlm_dict[(ell, mm)] = hlm * jnp.exp(1j * ((mm / 2.0) * phifRef + mm * phi0))
 
-    above_fcut = freqs_geom > IMRPhenomX_utils.fM_CUT  # LAL ends every mode here
+    # LAL ends every mode at fCutDef, raised to 0.33 for chi_eff > 0.99
+    f_cut = jnp.where(pWF22["chi_eff"] > 0.99, 0.33, IMRPhenomX_utils.fM_CUT)
+    above_fcut = freqs_geom > f_cut
     for key, hlm in hlm_dict.items():
         hlm_dict[key] = jnp.where(above_fcut, 0.0, hlm)
 
