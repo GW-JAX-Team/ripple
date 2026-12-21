@@ -29,7 +29,7 @@
       
       
       <link rel="icon" href="../assets/images/favicon.png">
-      <meta name="generator" content="zensical-0.1.6">
+      <meta name="generator" content="zensical-0.1.7">
     
     
       
@@ -40,7 +40,7 @@
       
         
       
-      <link rel="stylesheet" href="../assets/stylesheets/modern/main.66234c7e.min.css">
+      <link rel="stylesheet" href="../assets/stylesheets/modern/main.eb881c21.min.css">
       
         
           
@@ -1867,6 +1867,13 @@ By default, this installs the CPU version of JAX.
 If you have an NVIDIA GPU, install the CUDA-enabled version:</p>
 <div class="highlight"><pre><span></span><code>pip<span class="w"> </span>install<span class="w"> </span><span class="s2">"rippleGW[cuda]"</span>
 </code></pre></div>
+<p>If you have an AMD GPU, install the ROCm-enabled version of JAX together with ripple.
+Replace <code>gfx90a</code> (MI200 series) with your GPU's architecture:</p>
+<div class="highlight"><pre><span></span><code>pip<span class="w"> </span>install<span class="w"> </span>rippleGW<span class="w"> </span><span class="s2">"jax[rocm7-device-gfx90a]&gt;=0.12.1"</span><span class="w"> </span>--extra-index-url<span class="w"> </span>https://repo.amd.com/rocm/whl-multi-arch/
+</code></pre></div>
+<p>The <a href="https://docs.jax.dev/en/latest/installation.html#amd-gpu-linux">JAX installation page</a> explains how to find the architecture and which GPUs and ROCm versions are supported.
+We have tested ripple on an AMD Instinct MI250X only; other AMD GPUs that JAX supports should work.
+Run <code>python -c "import jax; print(jax.devices())"</code> to check that JAX sees the GPU: without it, JAX falls back to the CPU.</p>
 <p>If you want to install the latest version of ripple, you can clone this repo and install it locally:</p>
 <div class="highlight"><pre><span></span><code>git<span class="w"> </span>clone<span class="w"> </span>https://github.com/GW-JAX-Team/ripple.git
 <span class="nb">cd</span><span class="w"> </span>ripple
@@ -1874,6 +1881,12 @@ pip<span class="w"> </span>install<span class="w"> </span>-e<span class="w"> </s
 </code></pre></div>
 <p>We recommend using <a href="https://docs.astral.sh/uv/">uv</a> to manage your Python environment.
 After cloning the repository, run <code>uv sync</code> to create a virtual environment with all dependencies installed.</p>
+<p>For an AMD GPU, add the ROCm packages after <code>uv sync</code>:</p>
+<div class="highlight"><pre><span></span><code>uv<span class="w"> </span>pip<span class="w"> </span>install<span class="w"> </span><span class="s2">"jax[rocm7-device-gfx90a]&gt;=0.12.1"</span><span class="w"> </span>--extra-index-url<span class="w"> </span>https://repo.amd.com/rocm/whl-multi-arch/<span class="w"> </span>--index-strategy<span class="w"> </span>unsafe-best-match
+</code></pre></div>
+<p><code>uv run</code> keeps these packages, but a plain <code>uv sync</code> removes them; use <code>uv sync --inexact</code> instead.
+Run the command again whenever the JAX version changes.
+uv 0.14.0 <a href="https://github.com/ROCm/TheRock/issues/10863">cannot install AMD's packages</a>; use uv 0.13.17.</p>
 <h2 id="continuous-wave-ephemeris-data">Continuous-wave ephemeris data<a class="headerlink" href="#continuous-wave-ephemeris-data" title="Permanent link">¤</a></h2>
 <p>The CW waveform models (<code>PulsarSignal</code>, <code>ExactPulsarSignal</code>, <code>BinaryPulsarSignal</code>) need a LALPulsar Earth/Sun ephemeris file, which isn't bundled with ripple.
 By default this is downloaded automatically and cached locally the first time it's needed, so most users don't need to do anything.</p>
@@ -1946,7 +1959,7 @@ Run this once on a machine that does have internet access (e.g. the cluster's lo
       <script id="__config" type="application/json">{"annotate":null,"base":"..","features":["content.code.copy","navigation.instant","navigation.tabs","navigation.top","toc.follow","header.autohide"],"redirect":null,"search":"../assets/javascripts/workers/search.719e0d91.min.js","tags":null,"translations":{"clipboard.copied":"Copied to clipboard","clipboard.copy":"Copy to clipboard","clipboard.error":"Could not copy to clipboard","search.result.more.one":"1 more on this page","search.result.more.other":"# more on this page","search.result.none":"No matching documents","search.result.one":"1 matching document","search.result.other":"# matching documents","search.result.placeholder":"Type to start searching","search.result.term.missing":"Missing","select.version":"Select version"},"version":{"default":"stable","provider":"mike"}}</script>
     
     
-      <script src="../assets/javascripts/bundle.6e080b7b.min.js"></script>
+      <script src="../assets/javascripts/bundle.40ef154a.min.js"></script>
       
       
         <script src="../javascripts/mathjax.js"></script>
