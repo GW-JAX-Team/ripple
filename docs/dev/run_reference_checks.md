@@ -13,6 +13,7 @@ source .venv/bin/activate
 ```
 
 For CUDA-enabled JAX, add `--extra cuda` to `uv sync`.
+For AMD GPUs, see [Installation](../installation.md).
 
 Continuous-wave (CW) targets also require LALSuite Earth and Sun ephemerides visible to the worker:
 

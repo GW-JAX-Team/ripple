@@ -8,7 +8,7 @@ The recommended workflow is to use the maintained scripts in `benchmarks/`, whic
 
 The repository script `benchmarks/timing.py` (not installed with the package) times waveform generation for a chosen approximant.
 Run it from the repository root.
-GPU runs need `uv run --extra cuda`.
+GPU runs need `uv run --extra cuda` on NVIDIA GPUs; on AMD GPUs, [install the ROCm packages](../installation.md) and leave out `--extra cuda`.
 
 ```bash
 uv run --extra cuda python benchmarks/timing.py IMRPhenomXAS \

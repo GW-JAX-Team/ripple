@@ -44,6 +44,8 @@ If you have an NVIDIA GPU, install the CUDA-enabled version:
 pip install rippleGW[cuda]
 ```
 
+For AMD GPUs, see the [installation guide](https://gw-jax-team.github.io/ripple/stable/installation/).
+
 If you want to install the latest version of ripple, you can clone this repo and install it locally:
 
 ```bash
