@@ -8,8 +8,8 @@ from ripplegw.typing import FloatLike
 def safe_sqrt(x: FloatLike) -> FloatLike:
     """Square root with a finite derivative at and below zero.
 
-    For the mass difference ``sqrt(1 - 4 * eta)`` the zero derivative is a convention:
-    at equal mass and unequal spins, the true derivative with respect to eta is infinite.
+    For the mass difference ``sqrt(1 - 4 * eta)`` the zero derivative is a convention: at
+    exactly equal mass, derivatives with respect to eta are finite but not the true values.
 
     Args:
         x (FloatLike): Argument.
