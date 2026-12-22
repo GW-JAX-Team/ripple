@@ -543,7 +543,10 @@ def IMRPhenDAmplitude(
     # Using floor(x/df)*df avoids array ops (argmin/searchsorted) while matching LAL's
     # grid-snapped cutoff exactly.  When fM_CUT/M_s > f[-1] the large value naturally
     # leaves heaviside = 1 for every in-band frequency, so no lax.cond is needed.
-    fcut_true = jnp.floor(fM_CUT / M_s / (f[1] - f[0])) * (f[1] - f[0])
+    # A single frequency has no spacing, so it is cut at fM_CUT/M_s itself.
+    fcut_true = fM_CUT / M_s
+    if f.shape[0] > 1:
+        fcut_true = jnp.floor(fcut_true / (f[1] - f[0])) * (f[1] - f[0])
     Amp = (
         Amp_Ins * jnp.heaviside(f3 - f, 0.5)
         + jnp.heaviside(f - f3, 0.5) * Amp_IIa * jnp.heaviside(f4 - f, 0.5)
@@ -659,7 +662,9 @@ def _phase_of(
     Psi -= t0 * ((f * M_s) - Mf_ref) + Psi_ref
     ext_phase_contrib = 2.0 * PI * f * theta_extrinsic[1] - 2 * theta_extrinsic[2]
     Psi += ext_phase_contrib
-    fcut_true = jnp.floor(fM_CUT / M_s / (f[1] - f[0])) * (f[1] - f[0])
+    fcut_true = fM_CUT / M_s
+    if f.shape[0] > 1:
+        fcut_true = jnp.floor(fcut_true / (f[1] - f[0])) * (f[1] - f[0])
     Psi = Psi * jnp.heaviside(fcut_true - f, 0.0) + 2.0 * PI * jnp.heaviside(
         f - fcut_true, 1.0
     )
@@ -786,7 +791,7 @@ class IMRPhenomD(AmplitudePhaseWaveform, DistanceScaledWaveform):
     def amplitude(
         self, frequency: Float[Array, " n_freq"], params: Mapping[str, FloatLike]
     ) -> Float[Array, " n_freq"]:
-        """Amplitude of ``h0``. Requires a grid with at least 2 uniformly spaced points."""
+        """Amplitude of ``h0``. Requires a uniformly spaced grid."""
         theta_intrinsic, theta_extrinsic = _split_params(params)
         coeffs = get_coeffs(theta_intrinsic)
         return _amplitude_of(frequency, theta_intrinsic, theta_extrinsic, coeffs)

@@ -93,12 +93,7 @@ def _phase_of(
     f_merger = _get_merger_frequency(theta_intrinsic)
 
     # Tidal phase offset #
-    df = jax.lax.cond(
-        f.shape[0] > 1,
-        lambda _: f[1] - f[0],
-        lambda _: jnp.asarray(0.0, dtype=f.dtype),
-        operand=None,
-    )
+    df = f[1] - f[0] if f.shape[0] > 1 else 0.0
     f_final = f[-1] + df
     f_final = jax.lax.select(f_merger < f_final, f_merger, f_final)
 

@@ -83,7 +83,6 @@ def gen_IMRPhenomHM(
         0,
         chi2,
         phi0,
-        frequency_array[1] - frequency_array[0],
         reference_frequency,
         extra_params,
     )
@@ -165,7 +164,6 @@ def XLALSimIMRPhenomHMGethlmModes(
     chi2y: FloatLike,
     chi2z: FloatLike,
     phiRef: FloatLike,
-    deltaF: FloatLike,
     f_ref: FloatLike,
     extraParams: dict[str, Any],
 ) -> Complex[Array, "n_modes n_freq"]:
@@ -184,7 +182,6 @@ def XLALSimIMRPhenomHMGethlmModes(
         chi2y,
         chi2z,
         freqs,
-        deltaF,
         f_ref,
         phiRef,
         ModeArray,
@@ -309,7 +306,6 @@ def init_PhenomHM_Storage(
     chi2y: FloatLike,
     chi2z: FloatLike,
     freqs: Float[Array, " n_freq"],
-    deltaF: FloatLike,
     f_ref: FloatLike,
     phiRef: FloatLike,
     ModeArray: Integer[Array, "n_modes 2"],
@@ -330,7 +326,6 @@ def init_PhenomHM_Storage(
     p["chi2y"] = chi2y
     p["chi2z"] = chi2z
     p["phiRef"] = phiRef
-    p["deltaF"] = deltaF
     p["freqs"] = freqs
     p["f_ref"] = f_ref
     p["Mf_ref"] = f_ref * p["Mtot"] * MTSUN
