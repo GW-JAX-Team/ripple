@@ -32,6 +32,7 @@ from ripplegw.conversions import Mc_eta_to_ms
 from ripplegw.interfaces import DistanceScaledWaveform, FrequencyDomainWaveform
 from ripplegw.registry import register
 from ripplegw.typing import ComplexLike, FloatLike
+from ripplegw.utils.numerics import safe_sqrt
 from ripplegw.utils.spherical_harmonics import (
     compute_sminus2_l2,
     compute_sminus2_l3,
@@ -325,7 +326,7 @@ def build_pWF22(
     eta = m1_s * m2_s / M_s**2
     eta2 = eta * eta
     eta3 = eta2 * eta
-    delta = jnp.sqrt(jnp.maximum(1.0 - 4.0 * eta, 0.0))
+    delta = safe_sqrt(1.0 - 4.0 * eta)
 
     mm1 = 0.5 * (1.0 + delta)
     mm2 = 0.5 * (1.0 - delta)
@@ -626,9 +627,7 @@ def XLALSimIMRPhenomXPsi4ToStrain(eta: float, STotR: float, dchi: float) -> Floa
         + (13.097315867845788 + 149.30405703643288 * eta - 764.5242164872267 * eta2)
         * S4
     )
-    uneqSpin = (
-        105.37711654943146 * dchi * jnp.sqrt(jnp.maximum(1.0 - 4.0 * eta, 0.0)) * eta2
-    )
+    uneqSpin = 105.37711654943146 * dchi * safe_sqrt(1.0 - 4.0 * eta) * eta2
     return noSpin + eqSpin + uneqSpin
 
 
@@ -1565,7 +1564,7 @@ def _xhm_rd_phase_32_collocpts(
     )
     p1_uneqSpin = (
         dchi
-        * jnp.sqrt(jnp.maximum(1.0 - 4.0 * eta, 0.0))
+        * safe_sqrt(1.0 - 4.0 * eta)
         * eta2
         * (
             641.2473192044652
@@ -1612,9 +1611,7 @@ def _xhm_rd_phase_32_collocpts(
         )
         * S4
     )
-    p2_uneqSpin = (
-        477.51566939885424 * dchi * jnp.sqrt(jnp.maximum(1.0 - 4.0 * eta, 0.0)) * eta2
-    )
+    p2_uneqSpin = 477.51566939885424 * dchi * safe_sqrt(1.0 - 4.0 * eta) * eta2
     p2 = p2_noSpin + p2_eqSpin + p2_uneqSpin
 
     p3_noSpin = (
@@ -1653,9 +1650,7 @@ def _xhm_rd_phase_32_collocpts(
         )
         * S4
     )
-    p3_uneqSpin = (
-        378.2359918274837 * dchi * jnp.sqrt(jnp.maximum(1.0 - 4.0 * eta, 0.0)) * eta2
-    )
+    p3_uneqSpin = 378.2359918274837 * dchi * safe_sqrt(1.0 - 4.0 * eta) * eta2
     p3 = p3_noSpin + p3_eqSpin + p3_uneqSpin
 
     p4_noSpin = 3077.0657367004565 + 64.99844502520415 * eta - 357.38692756785395 * eta2
@@ -1689,9 +1684,7 @@ def _xhm_rd_phase_32_collocpts(
         )
         * S4
     )
-    p4_uneqSpin = (
-        390.5443469721231 * dchi * jnp.sqrt(jnp.maximum(1.0 - 4.0 * eta, 0.0)) * eta2
-    )
+    p4_uneqSpin = 390.5443469721231 * dchi * safe_sqrt(1.0 - 4.0 * eta) * eta2
     p4 = p4_noSpin + p4_eqSpin + p4_uneqSpin
 
     return jnp.array([p1, p2, p3, p4])
@@ -1749,9 +1742,7 @@ def _xhm_rd_phase_32_spheroidal_time_shift(
         )
         * S4
     )
-    uneqSpin = (
-        465.7904934097202 * dchi * jnp.sqrt(jnp.maximum(1.0 - 4.0 * eta, 0.0)) * eta2
-    )
+    uneqSpin = 465.7904934097202 * dchi * safe_sqrt(1.0 - 4.0 * eta) * eta2
     return noSpin + eqSpin + uneqSpin
 
 
@@ -1817,7 +1808,7 @@ def _xhm_rd_phase_32_spheroidal_phase_shift(
         / (-2.950271397057221 + S)
     )
     uneqSpin = (
-        jnp.sqrt(jnp.maximum(1.0 - 4.0 * eta, 0.0))
+        safe_sqrt(1.0 - 4.0 * eta)
         * (
             chi2L * eta**2.5 * (88.56162028006072 - 30.01812659282717 * S)
             + chi2L * eta2 * (43.126266433486435 - 14.617728550838805 * S)

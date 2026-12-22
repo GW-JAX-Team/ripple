@@ -9,6 +9,7 @@ from jaxtyping import Array, Float
 
 from ripplegw.constants import MTSUN
 from ripplegw.typing import FloatLike
+from ripplegw.utils.numerics import safe_sqrt
 from ripplegw.waveforms.cbc.IMRPhenomX.initialize_MSA_system import (
     IMRPhenomX_Initialize_MSA_System,
     IMRPhenomX_Return_phi_zeta_costhetaL_MSA,
@@ -822,7 +823,7 @@ def mf_twist_cutoff(
     """
     # LAL's eta is clamped to <= 0.25 upstream; ripple's caller-side eta can
     # exceed it by rounding, so guard the sqrt.
-    delta = jnp.sqrt(jnp.maximum(1.0 - 4.0 * eta, 0.0))
+    delta = safe_sqrt(1.0 - 4.0 * eta)
     mm1 = 0.5 * (1.0 + delta)
     mm2 = 0.5 * (1.0 - delta)
     chi_eff = mm1 * chi1L + mm2 * chi2L

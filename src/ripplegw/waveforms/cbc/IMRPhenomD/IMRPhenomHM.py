@@ -13,6 +13,7 @@ from ripplegw.conversions import Mc_eta_to_ms
 from ripplegw.interfaces import DistanceScaledWaveform, FrequencyDomainWaveform
 from ripplegw.registry import register
 from ripplegw.typing import ComplexScalar, FloatLike, IntScalar
+from ripplegw.utils.numerics import safe_sqrt
 from ripplegw.utils.spherical_harmonics import (
     compute_sminus2_l2,
     compute_sminus2_l3,
@@ -672,7 +673,7 @@ def IMRPhenomHMOnePointFiveSpinPN(
     M2 = M2 / (M_INPUT)
     M = M1 + M2
     eta = M1 * M2 / (M * M)
-    delta = jnp.sqrt(jnp.maximum(1.0 - 4 * eta, 0.0))
+    delta = safe_sqrt(1.0 - 4 * eta)
     Xs = 0.5 * (X1z + X2z)
     Xa = 0.5 * (X1z - X2z)
 

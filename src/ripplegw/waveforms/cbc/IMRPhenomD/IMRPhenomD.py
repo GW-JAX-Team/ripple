@@ -12,6 +12,7 @@ from ripplegw.conversions import Mc_eta_to_ms
 from ripplegw.interfaces import AmplitudePhaseWaveform, DistanceScaledWaveform
 from ripplegw.registry import register
 from ripplegw.typing import FloatLike
+from ripplegw.utils.numerics import safe_sqrt
 from ripplegw.waveforms.cbc.IMRPhenomD.IMRPhenomD_QNMdata import fM_CUT
 from ripplegw.waveforms.cbc.IMRPhenomD.IMRPhenomD_utils import (
     get_coeffs,
@@ -242,7 +243,7 @@ def get_inspiral_Amp(
     eta2 = eta * eta
     eta3 = eta * eta2
 
-    Seta = jnp.sqrt(jnp.abs(1.0 - 4.0 * eta))
+    Seta = safe_sqrt(1.0 - 4.0 * eta)
     SetaPlus1 = 1.0 + Seta
 
     # Spin variables

@@ -8,6 +8,7 @@ from jaxtyping import Array, Float
 
 from ripplegw.constants import MTSUN
 from ripplegw.typing import FloatLike
+from ripplegw.utils.numerics import safe_sqrt
 from ripplegw.waveforms.cbc.IMRPhenomD.IMRPhenomD_QNMdata import (
     QNMData_a,
     QNMData_fdamp,
@@ -60,7 +61,7 @@ def EradRational0815_s(eta: FloatLike, s: FloatLike) -> FloatLike:
 
 
 def EradRational0815(eta: FloatLike, chi1: FloatLike, chi2: FloatLike) -> FloatLike:
-    Seta = jnp.sqrt(jnp.abs(1.0 - 4.0 * eta))
+    Seta = safe_sqrt(1.0 - 4.0 * eta)
     m1 = 0.5 * (1.0 + Seta)
     m2 = 0.5 * (1.0 - Seta)
     m1s = m1 * m1
@@ -206,7 +207,7 @@ def get_coeffs(theta: Float[Array, "4"]) -> Float[Array, "19"]:
     # Definition of chiPN from lalsuite
     chi_s = (chi1 + chi2) / 2.0
     chi_a = (chi1 - chi2) / 2.0
-    seta = jnp.abs(1 - 4 * eta) ** (1 / 2)
+    seta = safe_sqrt(1 - 4 * eta)
     chiPN = chi_s * (1 - 76 * eta / 113) + seta * chi_a
 
     table = jnp.asarray(PhenomD_coeff_table)
