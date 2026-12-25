@@ -37,7 +37,38 @@ def aligned_phase(f, params, f_ref, *, delta_f=None):
     return _evaluate(f, params, f_ref, delta_f, "shared", phase_only=True)[1]
 
 
-def _evaluate(f, params, f_ref, delta_f, backend, *, phase_only):
+def _inspiral_search_parts(f, params, f_ref):
+    """Evaluate the low-mass PhenomD search template, with full amplitude."""
+    if params.shape != (7,) or jnp.ndim(f_ref) != 0:
+        raise ValueError("Expected seven search parameters and a scalar reference")
+    return _evaluate(f, params, f_ref, None, "shared", phase_only=False, inspiral=True)
+
+
+def _fit_parts(dense, edges, params, f_ref, *, share):
+    """Return dense amplitude and separately spaced sparse phase for a BBH fit.
+
+    Each invocation owns its intermediates. Never infer sparse phase from
+    selected dense bins because the two grids can have different cutoffs.
+    """
+    if (
+        type(share) is not bool
+        or params.shape != (7,)
+        or jnp.ndim(f_ref) != 0
+        or dense.ndim != 1
+        or dense.size < 2
+        or edges.ndim != 1
+        or edges.size < 2
+        or edges.dtype != jnp.float64
+    ):
+        raise ValueError("Invalid aligned fit inputs")
+    return _evaluate(
+        dense, params, f_ref, None, "shared", phase_only=False, fit=(edges, share)
+    )
+
+
+def _evaluate(
+    f, params, f_ref, delta_f, backend, *, phase_only, inspiral=False, fit=None
+):
     if not jax.config.x64_enabled or any(
         table.dtype != jnp.float64
         for table in (
@@ -79,11 +110,24 @@ def _evaluate(f, params, f_ref, delta_f, backend, *, phase_only):
 
     coeff = d.get_coeffs(binary)
     joins = d.get_transition_frequencies(binary, coeff[5], coeff[6])
+    amp = None
+    if fit is not None:
+        # Keep the original amplitude arithmetic and dense spacing. Only
+        # the phase evaluation below needs the sparse spacing.
+        edges, share = fit
+        amp = d.Amp(f, binary, coeff, joins, D=ext[0], delta_f=df)
+        if not share:
+            return amp, aligned_phase(edges, params, f_ref)
+        f = edges
+        df = edges[1] - edges[0]
     mass = (m1 + m2) * MTSUN
     slope = jax.grad(d.get_IIb_raw_phase)(joins[3] * mass, binary, coeff, *joins[4:])
     # Evaluate the anchor in the same pass to reuse phase matching coefficients.
     grid = jnp.append(f, f_ref)
-    if tides:
+    if inspiral:
+        # Match Phase's separate mass conversions, including their rounding.
+        raw = d.get_inspiral_phase(grid * (m1 * MTSUN + m2 * MTSUN), binary, coeff)
+    elif tides:
         raw = tidal.Phase_with_qm_correction(grid, binary, theta, coeff, joins)
     else:
         raw = d.Phase(grid, binary, coeff, joins)
@@ -91,7 +135,20 @@ def _evaluate(f, params, f_ref, delta_f, backend, *, phase_only):
     psi += 2 * PI * f * ext[1] - 2 * ext[2]
     cutoff = jnp.floor(d.fM_CUT / mass / df) * df
     psi = jnp.where(f < cutoff, psi, 2 * PI)
-    amp = None if phase_only else d.Amp(f, binary, coeff, joins, D=ext[0], delta_f=df)
+    if inspiral:
+        # Poison the entire row after applying the cutoff. The checked search
+        # rejects any nonfinite score, even if this template would lose.
+        limits = jnp.asarray(joins[:2])
+        valid = (
+            jnp.isfinite(mass)
+            & (mass > 0)
+            & jnp.all(jnp.isfinite(limits))
+            & jnp.all(grid > 0)
+            & (jnp.max(grid) < jnp.min(limits))
+        )
+        psi = jnp.where(valid, psi, jnp.nan)
+    if fit is None and not phase_only:
+        amp = d.Amp(f, binary, coeff, joins, D=ext[0], delta_f=df)
     if tides:
         x = (PI * mass * f) ** (2 / 3)
         kappa = tidal.get_kappa(theta)
