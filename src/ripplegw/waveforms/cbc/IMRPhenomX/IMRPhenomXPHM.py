@@ -79,6 +79,10 @@ def compute_chiTot_perp(
     return jnp.sqrt(Sx**2 + Sy**2) / mm1**2
 
 
+MODES = ((2, 1), (2, 2), (3, 2), (3, 3), (4, 4))
+"""The co-precessing modes (l, m'), in the order in which ``generate_xphm_modes`` returns them."""
+
+
 def generate_xphm(
     mass_1: FloatLike,
     mass_2: FloatLike,
@@ -95,6 +99,122 @@ def generate_xphm(
     reference_frequency: float,
 ) -> tuple[Complex[Array, " n_freq"], Complex[Array, " n_freq"]]:
     """Generate IMRPhenomXPHM plus and cross polarizations."""
+    Mf, hlms = _coprecessing_modes(
+        mass_1,
+        mass_2,
+        chi1x,
+        chi1y,
+        chi1z,
+        chi2x,
+        chi2y,
+        chi2z,
+        distance,
+        frequency_array,
+        reference_frequency,
+    )
+    return twistup(
+        Mf,
+        mass_1,
+        mass_2,
+        chi1x,
+        chi1y,
+        chi1z,
+        chi2x,
+        chi2y,
+        chi2z,
+        phi0,
+        inclination,
+        reference_frequency,
+        hlms,
+    )
+
+
+def generate_xphm_modes(
+    mass_1: FloatLike,
+    mass_2: FloatLike,
+    chi1x: FloatLike,
+    chi1y: FloatLike,
+    chi1z: FloatLike,
+    chi2x: FloatLike,
+    chi2y: FloatLike,
+    chi2z: FloatLike,
+    distance: FloatLike,
+    inclination: FloatLike,
+    phi0: FloatLike,
+    frequency_array: Float[Array, " n_freq"],
+    reference_frequency: float,
+) -> tuple[Complex[Array, "n_modes n_freq"], Complex[Array, "n_modes n_freq"]]:
+    """Generate the contribution of each co-precessing mode to the IMRPhenomXPHM polarizations.
+
+    The sum over the first axis gives the polarizations of ``generate_xphm``.
+    The modes follow the order of ``MODES``.
+    A change of the reference phase by ``phi`` at a fixed source geometry multiplies the mode ``(l, m')`` by ``exp(1j * m' * phi)``.
+    A fixed geometry means that the in-plane spin components rotate by ``-phi`` about the orbital angular momentum, because ``phi0`` sets the azimuth of the observer in their frame.
+
+    Args:
+        mass_1: Primary mass in solar masses.
+        mass_2: Secondary mass in solar masses.
+        chi1x: Dimensionless x spin of the primary in the L-frame.
+        chi1y: Dimensionless y spin of the primary in the L-frame.
+        chi1z: Dimensionless z spin of the primary in the L-frame.
+        chi2x: Dimensionless x spin of the secondary in the L-frame.
+        chi2y: Dimensionless y spin of the secondary in the L-frame.
+        chi2z: Dimensionless z spin of the secondary in the L-frame.
+        distance: Luminosity distance in Mpc.
+        inclination: Angle between the orbital angular momentum and the line of sight in radians.
+        phi0: Reference phase in radians.
+        frequency_array: Frequencies in Hz.
+        reference_frequency: Reference frequency in Hz.
+
+    Returns:
+        Plus and cross contributions, each of shape ``(5, n_freq)``.
+    """
+    Mf, hlms = _coprecessing_modes(
+        mass_1,
+        mass_2,
+        chi1x,
+        chi1y,
+        chi1z,
+        chi2x,
+        chi2y,
+        chi2z,
+        distance,
+        frequency_array,
+        reference_frequency,
+    )
+    hp, hc, zeta = _twist_modes(
+        Mf,
+        mass_1,
+        mass_2,
+        chi1x,
+        chi1y,
+        chi1z,
+        chi2x,
+        chi2y,
+        chi2z,
+        phi0,
+        inclination,
+        reference_frequency,
+        hlms,
+    )
+    plus, cross = apply_polarization_rotation(zeta, hp, hc)
+    return plus.T, cross.T
+
+
+def _coprecessing_modes(
+    mass_1: FloatLike,
+    mass_2: FloatLike,
+    chi1x: FloatLike,
+    chi1y: FloatLike,
+    chi1z: FloatLike,
+    chi2x: FloatLike,
+    chi2y: FloatLike,
+    chi2z: FloatLike,
+    distance: FloatLike,
+    frequency_array: Float[Array, " n_freq"],
+    reference_frequency: float,
+) -> tuple[Float[Array, " n_freq"], Complex[Array, "n_modes n_freq"]]:
+    """Return the dimensionless frequencies and the co-precessing modes in the order of ``MODES``."""
     # LAL: Mf = pWF->M_sec * f with M_sec built from round-tripped solar masses;
     # the ULP matters because Mf feeds the near-degenerate MSA S^2 cubic.
     Mf: Float[Array, " n_freq"] = frequency_array * lal_M_sec(mass_1, mass_2)
@@ -106,9 +226,6 @@ def generate_xphm(
     # where Mtot is in solar masses and distance is in meters
     dist_m = distance * MPC  # distance in meters
     amp0 = Mtot * MRSUN * Mtot * MTSUN / dist_m
-
-    # Mode order: [(2,1),(2,2),(3,2),(3,3),(4,4)]
-    _ell_mm_pairs = [(2, 1), (2, 2), (3, 2), (3, 3), (4, 4)]
 
     # Use XHM (PhenomXAS-based) modes as the co-precessing seed — matches LAL
     # default (TwistPhenomHM=0) and Bilby. XHM uses IMRPhenomX_TimeShift_22 for
@@ -137,36 +254,17 @@ def generate_xphm(
         msa_S2L_pav=_msa_init[33],
     )
     hlm_dict = XLALSimIMRPhenomXHMGethlmModes(
-        Mf, pWF22, phi0=0.0, ell_mm_pairs=_ell_mm_pairs
+        Mf, pWF22, phi0=0.0, ell_mm_pairs=list(MODES)
     )
 
     hlms = (
         jnp.stack(
-            [
-                (-1 if ell % 2 != 0 else 1) * hlm_dict[(ell, mm)]
-                for (ell, mm) in _ell_mm_pairs
-            ]
+            [(-1 if ell % 2 != 0 else 1) * hlm_dict[(ell, mm)] for (ell, mm) in MODES]
         )
         * amp0
     )
 
-    hp, hc = twistup(
-        Mf,
-        mass_1,
-        mass_2,
-        chi1x,
-        chi1y,
-        chi1z,
-        chi2x,
-        chi2y,
-        chi2z,
-        phi0,
-        inclination,
-        reference_frequency,
-        hlms,
-    )
-
-    return hp, hc
+    return Mf, hlms
 
 
 def twistup(
@@ -204,6 +302,44 @@ def twistup(
     Returns:
         hp, hc: Plus and cross polarisations, shape (N,).
     """
+    hp_modes, hc_modes, zeta = _twist_modes(
+        Mf,
+        mass_1,
+        mass_2,
+        chi1x,
+        chi1y,
+        chi1z,
+        chi2x,
+        chi2y,
+        chi2z,
+        phiRef_In,
+        inclination,
+        reference_frequency,
+        hlm,
+    )
+    return apply_polarization_rotation(
+        zeta, jnp.sum(hp_modes, axis=1), jnp.sum(hc_modes, axis=1)
+    )
+
+
+def _twist_modes(
+    Mf: Float[Array, " n_freq"] | FloatLike,
+    mass_1: FloatLike,
+    mass_2: FloatLike,
+    chi1x: FloatLike,
+    chi1y: FloatLike,
+    chi1z: FloatLike,
+    chi2x: FloatLike,
+    chi2y: FloatLike,
+    chi2z: FloatLike,
+    phiRef_In: FloatLike,
+    inclination: FloatLike,
+    reference_frequency: float,
+    hlm: Complex[Array, "n_modes n_freq"],
+) -> tuple[
+    Complex[Array, "n_freq n_modes"], Complex[Array, "n_freq n_modes"], FloatLike
+]:
+    """Return the twisted modes before the polarisation rotation, and the angle of that rotation."""
 
     # We are not using multibanding for angles.
     # Default in lalsimulation is True but I will force it to False
@@ -336,8 +472,8 @@ def twistup(
     # well-conditioned (O(1) summands, no amplification), unlike the MSA S^2
     # cubic inputs, so the ULP is harmless and not worth chasing.
     eps_phase = (jnp.exp(-1j * epsilon_all_modes.T) * hlm.T) / 2.0
-    _hp = jnp.sum(eps_phase * hp_twist_all_modes.T, axis=1)
-    _hc = jnp.sum(eps_phase * hc_twist_all_modes.T, axis=1)
+    _hp = eps_phase * hp_twist_all_modes.T
+    _hc = eps_phase * hc_twist_all_modes.T
 
     # LALSim zeroes the contribution above Mf = f_max_prime*M_sec — inclusive
     # comparison, fCutDef in {0.3, 0.33}; see mf_twist_cutoff.  Setting
@@ -347,12 +483,10 @@ def twistup(
     inspiral_mask = Mf <= pPrec.mf_twist_cutoff(
         eta, chi1z, chi2z, lal_M_sec(mass_1, mass_2)
     )
-    _hp = jnp.where(inspiral_mask, _hp, 0.0)
-    _hc = jnp.where(inspiral_mask, _hc, 0.0)
+    _hp = jnp.where(jnp.expand_dims(inspiral_mask, -1), _hp, 0.0)
+    _hc = jnp.where(jnp.expand_dims(inspiral_mask, -1), _hc, 0.0)
 
-    hp, hc = apply_polarization_rotation(zeta_polarisations, _hp, _hc)
-
-    return hp, hc
+    return _hp, _hc, zeta_polarisations
 
 
 @dataclass
