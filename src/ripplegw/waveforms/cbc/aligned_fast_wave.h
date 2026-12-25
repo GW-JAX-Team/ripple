@@ -1,3 +1,4 @@
+// Includes code adapted from gw-speed-limit (arXiv:2612.28780). See NOTICE.md.
 // Derived from ripple's LALSuite-based aligned models (IMRPhenomD & IMRPhenomD_NRTidalv2),
 // modified 2026-12-21. See NOTICE.md and LICENSE.
 // Pure single-precision split setup and branch-free edge evaluator for CUDA and SIMD CPU walks.
