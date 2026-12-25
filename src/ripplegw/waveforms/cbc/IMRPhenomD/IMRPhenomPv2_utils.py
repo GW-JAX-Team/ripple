@@ -7,6 +7,7 @@ from jaxtyping import Array, Float
 
 from ripplegw.constants import MTSUN
 from ripplegw.typing import ComplexScalar, FloatLike
+from ripplegw.utils.numerics import safe_sqrt
 from ripplegw.waveforms.cbc.IMRPhenomD.IMRPhenomD_QNMdata import (
     QNMData_fdamp,
     QNMData_fRD,
@@ -38,7 +39,7 @@ def ROTATEY(
 
 
 def FinalSpin0815(eta: FloatLike, chi1: FloatLike, chi2: FloatLike) -> FloatLike:
-    Seta = jnp.sqrt(jnp.maximum(1.0 - 4.0 * eta, 0.0))
+    Seta = safe_sqrt(1.0 - 4.0 * eta)
     m1 = 0.5 * (1.0 + Seta)
     m2 = 0.5 * (1.0 - Seta)
     m1s = m1 * m1

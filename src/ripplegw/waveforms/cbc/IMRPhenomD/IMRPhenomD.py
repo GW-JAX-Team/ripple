@@ -12,6 +12,7 @@ from ripplegw.conversions import Mc_eta_to_ms
 from ripplegw.interfaces import AmplitudePhaseWaveform, DistanceScaledWaveform
 from ripplegw.registry import register
 from ripplegw.typing import FloatLike
+from ripplegw.utils.numerics import safe_sqrt
 from ripplegw.waveforms.cbc.IMRPhenomD.IMRPhenomD_QNMdata import fM_CUT
 from ripplegw.waveforms.cbc.IMRPhenomD.IMRPhenomD_utils import (
     get_coeffs,
@@ -243,7 +244,7 @@ def amp_coefficients(theta, coeffs):
     eta2 = eta * eta
     eta3 = eta * eta2
 
-    Seta = jnp.sqrt(jnp.abs(1.0 - 4.0 * eta))
+    Seta = safe_sqrt(1.0 - 4.0 * eta)
     SetaPlus1 = 1.0 + Seta
 
     # Spin variables
@@ -579,8 +580,11 @@ def IMRPhenDAmplitude(
     # Using floor(x/df)*df avoids array ops (argmin/searchsorted) while matching LAL's
     # grid-snapped cutoff exactly.  When fM_CUT/M_s > f[-1] the large value naturally
     # leaves heaviside = 1 for every in-band frequency, so no lax.cond is needed.
-    df = f[1] - f[0] if delta_f is None else delta_f
-    fcut_true = jnp.floor(fM_CUT / M_s / df) * df
+    # A single frequency has no spacing, so without delta_f it is cut at fM_CUT/M_s.
+    df = f[1] - f[0] if delta_f is None and f.shape[0] > 1 else delta_f
+    fcut_true = fM_CUT / M_s
+    if df is not None:
+        fcut_true = jnp.floor(fcut_true / df) * df
     Amp = (
         Amp_Ins * jnp.heaviside(f3 - f, 0.5)
         + jnp.heaviside(f - f3, 0.5) * Amp_IIa * jnp.heaviside(f4 - f, 0.5)
@@ -698,7 +702,9 @@ def phase_of(
     Psi -= t0 * ((f * M_s) - Mf_ref) + Psi_ref
     ext_phase_contrib = 2.0 * PI * f * theta_extrinsic[1] - 2 * theta_extrinsic[2]
     Psi += ext_phase_contrib
-    fcut_true = jnp.floor(fM_CUT / M_s / (f[1] - f[0])) * (f[1] - f[0])
+    fcut_true = fM_CUT / M_s
+    if f.shape[0] > 1:
+        fcut_true = jnp.floor(fcut_true / (f[1] - f[0])) * (f[1] - f[0])
     Psi = Psi * jnp.heaviside(fcut_true - f, 0.0) + 2.0 * PI * jnp.heaviside(
         f - fcut_true, 1.0
     )
@@ -825,7 +831,7 @@ class IMRPhenomD(AmplitudePhaseWaveform, DistanceScaledWaveform):
     def amplitude(
         self, frequency: Float[Array, " n_freq"], params: Mapping[str, FloatLike]
     ) -> Float[Array, " n_freq"]:
-        """Amplitude of ``h0``. Requires a grid with at least 2 uniformly spaced points."""
+        """Amplitude of ``h0``. Requires a uniformly spaced grid."""
         theta_intrinsic, theta_extrinsic = _split_params(params)
         coeffs = get_coeffs(theta_intrinsic)
         return amplitude_of(frequency, theta_intrinsic, theta_extrinsic, coeffs)

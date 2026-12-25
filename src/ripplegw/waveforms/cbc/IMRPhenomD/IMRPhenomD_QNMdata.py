@@ -3041,8 +3041,9 @@ _QNMData_fdamp = np.array(
 # jnp.linspace grid used before; np.linspace rounds about half the points differently.
 with jax.enable_x64(True):
     QNMData_a = np.asarray(jnp.linspace(-1, 1, 500_000))
-QNMData_fRD = CubicSpline(_QNMData_a, _QNMData_fRD)(QNMData_a)
-QNMData_fdamp = CubicSpline(_QNMData_a, _QNMData_fdamp)(QNMData_a)
+# Natural boundary conditions, as LAL's gsl_interp_cspline.
+QNMData_fRD = CubicSpline(_QNMData_a, _QNMData_fRD, bc_type="natural")(QNMData_a)
+QNMData_fdamp = CubicSpline(_QNMData_a, _QNMData_fdamp, bc_type="natural")(QNMData_a)
 for _table in (
     _QNMData_a,
     _QNMData_fRD,

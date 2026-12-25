@@ -13,6 +13,7 @@ from ripplegw.conversions import Mc_eta_to_ms
 from ripplegw.interfaces import DistanceScaledWaveform, FrequencyDomainWaveform
 from ripplegw.registry import register
 from ripplegw.typing import ComplexScalar, FloatLike, IntScalar
+from ripplegw.utils.numerics import safe_sqrt
 from ripplegw.utils.spherical_harmonics import (
     compute_sminus2_l2,
     compute_sminus2_l3,
@@ -83,7 +84,6 @@ def gen_IMRPhenomHM(
         0,
         chi2,
         phi0,
-        frequency_array[1] - frequency_array[0],
         reference_frequency,
         extra_params,
     )
@@ -165,7 +165,6 @@ def XLALSimIMRPhenomHMGethlmModes(
     chi2y: FloatLike,
     chi2z: FloatLike,
     phiRef: FloatLike,
-    deltaF: FloatLike,
     f_ref: FloatLike,
     extraParams: dict[str, Any],
 ) -> Complex[Array, "n_modes n_freq"]:
@@ -184,7 +183,6 @@ def XLALSimIMRPhenomHMGethlmModes(
         chi2y,
         chi2z,
         freqs,
-        deltaF,
         f_ref,
         phiRef,
         ModeArray,
@@ -309,7 +307,6 @@ def init_PhenomHM_Storage(
     chi2y: FloatLike,
     chi2z: FloatLike,
     freqs: Float[Array, " n_freq"],
-    deltaF: FloatLike,
     f_ref: FloatLike,
     phiRef: FloatLike,
     ModeArray: Integer[Array, "n_modes 2"],
@@ -330,7 +327,6 @@ def init_PhenomHM_Storage(
     p["chi2y"] = chi2y
     p["chi2z"] = chi2z
     p["phiRef"] = phiRef
-    p["deltaF"] = deltaF
     p["freqs"] = freqs
     p["f_ref"] = f_ref
     p["Mf_ref"] = f_ref * p["Mtot"] * MTSUN
@@ -677,7 +673,7 @@ def IMRPhenomHMOnePointFiveSpinPN(
     M2 = M2 / (M_INPUT)
     M = M1 + M2
     eta = M1 * M2 / (M * M)
-    delta = jnp.sqrt(jnp.maximum(1.0 - 4 * eta, 0.0))
+    delta = safe_sqrt(1.0 - 4 * eta)
     Xs = 0.5 * (X1z + X2z)
     Xa = 0.5 * (X1z - X2z)
 

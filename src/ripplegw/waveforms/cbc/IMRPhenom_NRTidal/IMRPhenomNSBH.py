@@ -39,6 +39,7 @@ from ripplegw.conversions import Mc_eta_to_ms
 from ripplegw.interfaces import AmplitudePhaseWaveform, DistanceScaledWaveform
 from ripplegw.registry import register
 from ripplegw.typing import FloatLike
+from ripplegw.utils.numerics import safe_sqrt
 from ripplegw.utils.tidal import get_kappa, universal_relation
 from ripplegw.waveforms.cbc.IMRPhenom_NRTidal.IMRPhenomD_NRTidalv2 import (
     get_tidal_phase,
@@ -87,11 +88,6 @@ def _w_plus(Mf: FloatLike, Mf0: FloatLike, d: FloatLike) -> FloatLike:
 def _w_minus(Mf: FloatLike, Mf0: FloatLike, d: FloatLike) -> FloatLike:
     """IMRPhenomC ``wMinus`` window, in geometric frequency units."""
     return 0.5 * (1.0 - jnp.tanh(4.0 * (Mf - Mf0) / d))
-
-
-def _sqrt_nonneg(x: FloatLike) -> FloatLike:
-    """``sqrt(max(x, 0))`` (guards round-off such as ``1 - 4 eta = -1e-17`` at equal mass)."""
-    return jnp.sqrt(jnp.maximum(x, 0.0))
 
 
 #######################################################################################################
@@ -263,7 +259,7 @@ def bbh_final_spin_non_precessing_UIB2016(m1, m2, chi1, chi2):
     chidiff = jnp.where(m2 > m1, -(chi1 - chi2), chi1 - chi2)
     chidiff2 = chidiff * chidiff
     sqrt3 = 3.0**0.5
-    sqrt1m4eta = _sqrt_nonneg(1.0 - 4.0 * eta)
+    sqrt1m4eta = safe_sqrt(1.0 - 4.0 * eta)
 
     a20, a30, a50 = 5.24, 1.3, 2.88
     b10, b20, b30, b50 = -0.194, 0.0851, 0.00954, -0.579
@@ -346,7 +342,7 @@ def bbh_final_mass_non_precessing_UIB2016(m1, m2, chi1, chi2):
     chidiff = jnp.where(m2 > m1, -(chi1 - chi2), chi1 - chi2)
     chidiff2 = chidiff * chidiff
     sqrt2 = 2.0**0.5
-    sqrt1m4eta = _sqrt_nonneg(1.0 - 4.0 * eta)
+    sqrt1m4eta = safe_sqrt(1.0 - 4.0 * eta)
 
     b10, b20, b30, b50 = 0.346, 0.211, 0.128, -0.212
     a2, a3, a4 = 0.5609904135313374, -0.84667563764404, 3.145145224278187

@@ -13,6 +13,7 @@ from ripplegw.conversions import Mc_eta_to_ms
 from ripplegw.interfaces import AmplitudePhaseWaveform, DistanceScaledWaveform
 from ripplegw.registry import register
 from ripplegw.typing import FloatLike
+from ripplegw.utils.numerics import safe_sqrt
 from ripplegw.waveforms.cbc.IMRPhenomX import IMRPhenomX_utils
 
 eqspin_indx = 10
@@ -37,7 +38,7 @@ def get_inspiral_phase(
     eta = m1_s * m2_s / (M_s**2.0)
     eta2 = eta * eta
     eta3 = eta2 * eta
-    delta = jnp.sqrt(jnp.maximum(1.0 - 4.0 * eta, 0.0))
+    delta = safe_sqrt(1.0 - 4.0 * eta)
 
     mm1 = 0.5 * (1.0 + delta)
     mm2 = 0.5 * (1.0 - delta)
@@ -366,7 +367,7 @@ def get_intermediate_raw_phase(
     m2_s = m2 * MTSUN
     M_s = m1_s + m2_s
     eta = m1_s * m2_s / (M_s**2.0)
-    delta = jnp.sqrt(jnp.maximum(1.0 - 4.0 * eta, 0.0))
+    delta = safe_sqrt(1.0 - 4.0 * eta)
 
     mm1 = 0.5 * (1.0 + delta)
     mm2 = 0.5 * (1.0 - delta)
@@ -582,7 +583,7 @@ def get_mergerringdown_raw_phase(
     m2_s = m2 * MTSUN
     M_s = m1_s + m2_s
     eta = m1_s * m2_s / (M_s**2.0)
-    delta = jnp.sqrt(jnp.maximum(1.0 - 4.0 * eta, 0.0))
+    delta = safe_sqrt(1.0 - 4.0 * eta)
     mm1 = 0.5 * (1.0 + delta)
     mm2 = 0.5 * (1.0 - delta)
     chia = chi1 - chi2
@@ -968,7 +969,7 @@ def get_inspiral_Amp(
     M_s = m1_s + m2_s
     eta = m1_s * m2_s / (M_s**2.0)
     eta2 = eta * eta
-    delta = jnp.sqrt(jnp.maximum(1.0 - 4.0 * eta, 0.0))
+    delta = safe_sqrt(1.0 - 4.0 * eta)
 
     mm1 = 0.5 * (1.0 + delta)
     mm2 = 0.5 * (1.0 - delta)
@@ -1179,7 +1180,7 @@ def get_intermediate_Amp(
     m2_s = m2 * MTSUN
     M_s = m1_s + m2_s
     eta = m1_s * m2_s / (M_s**2.0)
-    delta = jnp.sqrt(jnp.maximum(1.0 - 4.0 * eta, 0.0))
+    delta = safe_sqrt(1.0 - 4.0 * eta)
 
     mm1 = 0.5 * (1.0 + delta)
     mm2 = 0.5 * (1.0 - delta)
@@ -1375,7 +1376,7 @@ def get_mergerringdown_Amp(
     m2_s = m2 * MTSUN
     M_s = m1_s + m2_s
     eta = m1_s * m2_s / (M_s**2.0)
-    delta = jnp.sqrt(jnp.maximum(1.0 - 4.0 * eta, 0.0))
+    delta = safe_sqrt(1.0 - 4.0 * eta)
 
     mm1 = 0.5 * (1.0 + delta)
     mm2 = 0.5 * (1.0 - delta)
@@ -1516,7 +1517,7 @@ def _phase_of(
 
     M_s = m1_s + m2_s
     eta = m1_s * m2_s / (M_s**2.0)
-    delta = jnp.sqrt(jnp.maximum(1.0 - 4.0 * eta, 0.0))
+    delta = safe_sqrt(1.0 - 4.0 * eta)
     mm1 = 0.5 * (1.0 + delta)
     mm2 = 0.5 * (1.0 - delta)
 
