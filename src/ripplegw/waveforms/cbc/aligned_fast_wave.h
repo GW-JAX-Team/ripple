@@ -4,6 +4,9 @@
 // Pure single-precision split setup and branch-free edge evaluator for CUDA and SIMD CPU walks.
 #pragma once
 
+#include <cmath>
+#include <cstring>
+
 #ifdef __CUDACC__
 #define RF_INLINE __host__ __device__ __forceinline__
 #define RF_CONST __constant__ const
@@ -504,6 +507,8 @@ RF_INLINE void setup_amp_f32(float mc, float q, float chi1, float chi2, float la
 // -----------------------------------------------------------------------------
 // Fast single-precision edge evaluation (no powf, merger-ringdown skippable).
 // Returns scaled amplitude (amp * kAmpScale at 1 Mpc) and phase [rad].
+// Pass has_mr = false only if every frequency is below both pw.f2 and aw.f4.
+// The merger-ringdown terms are zero in that case.
 // -----------------------------------------------------------------------------
 
 RF_INLINE void eval_edge_f32(const PhaseWaveF32& pw, const AmpWaveF32& aw, const MassPowersF32& mp,
