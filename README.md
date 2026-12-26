@@ -57,6 +57,13 @@ pip install -e .
 We recommend using [uv](https://docs.astral.sh/uv/) to manage your Python environment.
 After cloning the repository, run `uv sync` to create a virtual environment with all dependencies installed.
 
+## Aligned-spin waveforms for fast inference
+
+The `ripplegw.waveforms.cbc.aligned` module provides `aligned_parts` and `aligned_phase` for IMRPhenomD and IMRPhenomD_NRTidalv2.
+Enable JAX double precision before importing the waveform modules.
+When evaluating sparse frequencies, set `delta_f` to the spacing of the original uniform grid in Hz so the cutoff and taper use the correct resolution.
+The optional native backend supplies waveform evaluations to Jim's staged sampler.
+
 ## Origins
 
 ripple was originally developed as [tedwards2412/ripple](https://github.com/tedwards2412/ripple) by [Thomas Edwards](https://github.com/tedwards2412) and others.
@@ -79,5 +86,22 @@ If you use ripple in your research, please cite the accompanying paper:
     number = "6",
     pages = "064028",
     year = "2024"
+}
+```
+
+If you use the fast aligned-spin methods, please also cite [Alvey et al. (2026)](https://arxiv.org/abs/2612.28780).
+
+```bibtex
+@misc{Alvey2026SpeedLimit,
+    author = {Alvey, James and Berry, Lawrence and Cecchini, Chiara and Chan, Robin
+              and Faisal, Iman and Handley, Will and Lovick, Toby and Narola, Harsh
+              and Ng, Thomas C. K. and Pieroni, Mauro and Prathaban, Metha and Sarin, Nikhil
+              and Wallauer, Farah and Wong, Isaac C. F. and Wouters, Thibeau and Yallup, David},
+    title = {What's the speed limit for classical gravitational wave inference?},
+    year = {2026},
+    eprint = {2612.28780},
+    archivePrefix = {arXiv},
+    primaryClass = {gr-qc},
+    url = {https://arxiv.org/abs/2612.28780}
 }
 ```

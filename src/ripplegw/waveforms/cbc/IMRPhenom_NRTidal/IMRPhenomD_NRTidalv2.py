@@ -1,5 +1,5 @@
 # Contains material adapted from LALSuite: LALSimNRTunedTides.c.
-# Modified for ripple; relevant change date 2026-11-11. See NOTICE.md and LICENSE.
+# Modified for ripple; relevant change date 2026-12-20. See NOTICE.md and LICENSE.
 
 """
 This file implements the NRTidalv2 corrections that can be applied to any BBH baseline, see http://arxiv.org/abs/1905.06011 for equations used.
@@ -38,6 +38,22 @@ from ripplegw.waveforms.cbc.Taylor.TaylorF2 import (
 #################
 ### AMPLITUDE ###
 #################
+
+
+TIDAL_AMPLITUDE = (4.157407407407407, 2519.111111111111, 13477.8073677)
+
+
+TIDAL_PHASE = (
+    2.4375,
+    -12.615214237993088,
+    19.0537346970349,
+    -21.166863146081035,
+    90.55082156324926,
+    -60.25357801943598,
+    -15.111207827736678,
+    22.195327350624694,
+    8.064109635305156,
+)
 
 
 def get_planck_taper(
@@ -104,9 +120,7 @@ def get_tidal_amplitude(
     distance *= MPC
 
     # Pade approximant
-    n1 = 4.157407407407407
-    n289 = 2519.111111111111
-    d = 13477.8073677
+    n1, n289, d = TIDAL_AMPLITUDE
     num = 1.0 + n1 * x + n289 * x**2.89
     den = 1.0 + d * x**4.0
     poly = num / den
@@ -156,16 +170,7 @@ def get_tidal_phase(
     x_5over2 = x ** (5.0 / 2.0)
 
     # Initialize the coefficients
-    c_Newt = 2.4375
-    n_1 = -12.615214237993088
-    n_3over2 = 19.0537346970349
-    n_2 = -21.166863146081035
-    n_5over2 = 90.55082156324926
-    n_3 = -60.25357801943598
-    d_1 = -15.111207827736678
-    d_3over2 = 22.195327350624694
-    d_2 = 8.064109635305156
-
+    c_Newt, n_1, n_3over2, n_2, n_5over2, n_3, d_1, d_3over2, d_2 = TIDAL_PHASE
     # Pade approximant
     num = (
         1.0
@@ -256,19 +261,7 @@ def get_spin_phase_correction(
     return psi_SS
 
 
-def get_qm_phase_correction(
-    fM_s: Float[Array, " n_freq"] | FloatLike,
-    theta: Float[Array, "6"],
-) -> Float[Array, " n_freq"]:
-    """
-    Return the residual quadrupole-monopole phase correction hidden inside
-    LAL's IMRPhenomD baseline when it is called in NRTidalv2 mode.
-
-    LAL passes dQuadMon{1,2} into TaylorF2AlignedPhasing while constructing the
-    IMRPhenomD inspiral phase. This shifts the 2PN and 3PN spin-squared pieces
-    of the BBH baseline before the usual phase-reference alignment is applied.
-    """
-
+def qm_coefficients(theta):
     m1, m2, chi1, chi2, lambda1, lambda2 = theta
     m1_s = m1 * MTSUN
     m2_s = m2 * MTSUN
@@ -292,6 +285,23 @@ def get_qm_phase_correction(
         + get_6PNQM2SCoeff(X2) * dquadmon2 * chi2 * chi2
     )
 
+    return eta, delta_phi4, delta_phi6
+
+
+def get_qm_phase_correction(
+    fM_s: Float[Array, " n_freq"] | FloatLike,
+    theta: Float[Array, "6"],
+) -> Float[Array, " n_freq"]:
+    """
+    Return the residual quadrupole-monopole phase correction hidden inside
+    LAL's IMRPhenomD baseline when it is called in NRTidalv2 mode.
+
+    LAL passes dQuadMon{1,2} into TaylorF2AlignedPhasing while constructing the
+    IMRPhenomD inspiral phase. This shifts the 2PN and 3PN spin-squared pieces
+    of the BBH baseline before the usual phase-reference alignment is applied.
+    """
+
+    eta, delta_phi4, delta_phi6 = qm_coefficients(theta)
     v = (PI * fM_s) ** (1.0 / 3.0)
     prefac = 3.0 / (128.0 * eta)
     return prefac * (delta_phi4 / v + delta_phi6 * v)
@@ -356,7 +366,7 @@ def Phase_with_qm_correction(
     )
 
 
-def _get_merger_frequency(
+def get_merger_frequency(
     theta: Float[Array, "6"], kappa: Optional[FloatLike] = None
 ) -> FloatLike:
     """
@@ -403,7 +413,7 @@ def _get_merger_frequency(
     return fHz_merger
 
 
-def _amplitude_of(
+def amplitude_of(
     f: Float[Array, " n_freq"],
     theta_intrinsic: Float[Array, "6"],
     theta_extrinsic: Float[Array, "3"],
@@ -412,7 +422,7 @@ def _amplitude_of(
 ) -> Float[Array, " n_freq"]:
     """Amplitude of ``h0 = amplitude * exp(1j * phase)``.
 
-    ``bbh_amp`` is the underlying BBH baseline amplitude (see ``_bbh_amp_psi``);
+    ``bbh_amp`` is the underlying BBH baseline amplitude (see ``bbh_amp_psi``);
     the tidal amplitude and Planck taper are added/applied on top of it.
     """
     m1, m2, _, _, _, _ = theta_intrinsic
@@ -425,7 +435,7 @@ def _amplitude_of(
     if no_taper:
         A_P = jnp.ones_like(f)
     else:
-        f_merger = _get_merger_frequency(theta_intrinsic, kappa)
+        f_merger = get_merger_frequency(theta_intrinsic, kappa)
         A_P = get_planck_taper(f, f_merger)
 
     # LAL's IMRPhenomD (when called with NRTidalv2_V) adds tidal amplitude as:
@@ -437,14 +447,14 @@ def _amplitude_of(
     return A_P * (bbh_amp + A_T)
 
 
-def _phase_of(
+def phase_of(
     f: Float[Array, " n_freq"],
     theta_intrinsic: Float[Array, "6"],
     bbh_psi: Float[Array, " n_freq"],
 ) -> Float[Array, " n_freq"]:
     """Phase of ``h0 = amplitude * exp(1j * phase)`` (the exponent).
 
-    ``bbh_psi`` is the underlying BBH baseline phase (see ``_bbh_amp_psi``);
+    ``bbh_psi`` is the underlying BBH baseline phase (see ``bbh_amp_psi``);
     tidal and spin-correction phase terms are added on top of it.
     """
     m1, m2, _, _, _, _ = theta_intrinsic
@@ -481,13 +491,13 @@ def _gen_IMRPhenomD_NRTidalv2(
     Returns:
         Array: Final complex-valued strain of GW.
     """
-    A = _amplitude_of(f, theta_intrinsic, theta_extrinsic, bbh_amp, no_taper=no_taper)
-    phi = _phase_of(f, theta_intrinsic, bbh_psi)
+    A = amplitude_of(f, theta_intrinsic, theta_extrinsic, bbh_amp, no_taper=no_taper)
+    phi = phase_of(f, theta_intrinsic, bbh_psi)
     h0 = A * jnp.exp(1.0j * phi)
     return h0
 
 
-def _bbh_amp_psi(
+def bbh_amp_psi(
     f: Float[Array, " n_freq"],
     theta_intrinsic: Float[Array, "6"],
     theta_extrinsic: Float[Array, "3"],
@@ -573,7 +583,7 @@ def gen_IMRPhenomD_NRTidalv2(
     theta_intrinsic = jnp.array([m1, m2, chi1, chi2, lambda1, lambda2])
     theta_extrinsic = params[6:]
 
-    bbh_amp, bbh_psi = _bbh_amp_psi(f, theta_intrinsic, theta_extrinsic, f_ref)
+    bbh_amp, bbh_psi = bbh_amp_psi(f, theta_intrinsic, theta_extrinsic, f_ref)
 
     # Use BBH waveform and add tidal corrections
     return _gen_IMRPhenomD_NRTidalv2(
@@ -707,10 +717,10 @@ class IMRPhenomD_NRTidalv2(AmplitudePhaseWaveform, DistanceScaledWaveform):
     ) -> Float[Array, " n_freq"]:
         """Amplitude of ``h0``. Requires a uniformly spaced grid."""
         theta_intrinsic, theta_extrinsic = _split_params(params, self.use_lambda_tildes)
-        bbh_amp, _ = _bbh_amp_psi(
+        bbh_amp, _ = bbh_amp_psi(
             frequency, theta_intrinsic, theta_extrinsic, self.f_ref
         )
-        return _amplitude_of(
+        return amplitude_of(
             frequency, theta_intrinsic, theta_extrinsic, bbh_amp, no_taper=self.no_taper
         )
 
@@ -719,10 +729,10 @@ class IMRPhenomD_NRTidalv2(AmplitudePhaseWaveform, DistanceScaledWaveform):
     ) -> Float[Array, " n_freq"]:
         """Phase of ``h0``. Forced to ``2*pi`` above the BBH baseline's high-frequency cutoff."""
         theta_intrinsic, theta_extrinsic = _split_params(params, self.use_lambda_tildes)
-        _, bbh_psi = _bbh_amp_psi(
+        _, bbh_psi = bbh_amp_psi(
             frequency, theta_intrinsic, theta_extrinsic, self.f_ref
         )
-        return _phase_of(frequency, theta_intrinsic, bbh_psi)
+        return phase_of(frequency, theta_intrinsic, bbh_psi)
 
     def __call__(
         self, frequency: Float[Array, " n_freq"], params: Mapping[str, FloatLike]
