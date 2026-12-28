@@ -594,7 +594,8 @@ def source(function, size, name):
     using namespace lanes;
     {body(setup)}
   }}
-  static void step(double frequency, const lanes::V* kept, lanes::V* out) {{
+  // Every call is inlined here: a call would save and restore all vector registers.
+  __attribute__((flatten)) static void step(double frequency, const lanes::V* kept, lanes::V* out) {{
     using namespace lanes;
     {body([*head, *step, *tail])}
   }}
