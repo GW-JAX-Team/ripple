@@ -27,7 +27,7 @@ from ripplegw.typing import FloatLike
 from ripplegw.utils.tidal import get_kappa
 from ripplegw.waveforms.cbc.IMRPhenom_NRTidal.IMRPhenomD_NRTidalv2 import (
     Phase_with_qm_correction,
-    _get_merger_frequency,
+    get_merger_frequency,
     get_planck_taper,
     get_spin_phase_correction,
     get_tidal_amplitude,
@@ -123,7 +123,7 @@ def gen_IMRPhenomPv2_NRTidalv2(
     )
 
     kappa = get_kappa(theta_intrinsic)
-    f_merger = _get_merger_frequency(theta_intrinsic, kappa)
+    f_merger = get_merger_frequency(theta_intrinsic, kappa)
 
     def coprecessing_phase(freq):
         """Phase of the co-precessing waveform, without the ``phic`` offset."""

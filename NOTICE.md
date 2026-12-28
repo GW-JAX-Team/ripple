@@ -15,6 +15,11 @@ Their upstream copyright notices are listed at the end of this file.
 Copyright (c) 2018 Paul D. Lasky.
 bilby is MIT licensed; the MIT permission notice is in [LICENSE-MIT](LICENSE-MIT).
 
+## gw-speed-limit
+
+`src/ripplegw/waveforms/cbc/aligned_fast_wave.h` includes code adapted from [gw-speed-limit](https://github.com/speed-limits/gw-speed-limit/tree/8feeb0964751c332f7c621beea0da12760874c7a) by the authors of [arXiv:2612.28780](https://arxiv.org/abs/2612.28780).
+The repository states no licence. Its authors are aware of this port and welcome it.
+
 ## LALSuite copyright notices
 
 Paths refer to [LALSuite revision 119795ae](https://git.ligo.org/lscsoft/lalsuite/-/tree/119795ae935550c7f6755c3c480c85ad2813ae7e).

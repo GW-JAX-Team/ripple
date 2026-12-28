@@ -1,5 +1,5 @@
 # Contains material adapted from LALSuite: LALSimIMRPhenomD_internals.c and .h.
-# Modified for ripple; relevant change date 2026-10-21. See NOTICE.md and LICENSE.
+# Modified for ripple; relevant change date 2026-12-24. See NOTICE.md and LICENSE.
 
 import jax
 import jax.numpy as jnp
@@ -108,6 +108,15 @@ def get_fRD_fdamp(
     return fRD / M_s, fdamp / M_s
 
 
+# Stable branch functions let eager calls reuse the compiled conditional.
+def _amp_peak_above(rd, damping, gamma3, gamma2):
+    return jnp.abs(rd + (-damping * gamma3) / gamma2)
+
+
+def _amp_peak_below(rd, damping, gamma3, gamma2):
+    return jnp.abs(rd + (damping * (-1 + jnp.sqrt(1 - gamma2**2.0)) * gamma3) / gamma2)
+
+
 def get_transition_frequencies(
     theta: Float[Array, "4"],
     gamma2: FloatLike,
@@ -130,20 +139,8 @@ def get_transition_frequencies(
 
     # Amplitude transition frequencies
     f3 = 0.014 / (M * MTSUN)
-    f4_gammaneg_gtr_1 = lambda f_RD_, f_damp_, gamma3_, gamma2_: jnp.abs(
-        f_RD_ + (-f_damp_ * gamma3_) / gamma2_
-    )
-    f4_gammaneg_less_1 = lambda f_RD_, f_damp_, gamma3_, gamma2_: jnp.abs(
-        f_RD_ + (f_damp_ * (-1 + jnp.sqrt(1 - (gamma2_) ** 2.0)) * gamma3_) / gamma2_
-    )
     f4 = jax.lax.cond(
-        gamma2 >= 1,
-        f4_gammaneg_gtr_1,
-        f4_gammaneg_less_1,
-        f_RD,
-        f_damp,
-        gamma3,
-        gamma2,
+        gamma2 >= 1, _amp_peak_above, _amp_peak_below, f_RD, f_damp, gamma3, gamma2
     )
     return f1, f2, f3, f4, f_RD, f_damp
 
@@ -177,20 +174,8 @@ def get_transition_frequencies_from_fRD_fdamp(
 
     # Amplitude transition frequencies
     f3 = 0.014 / (M * MTSUN)
-    f4_gammaneg_gtr_1 = lambda f_RD_, f_damp_, gamma3_, gamma2_: jnp.abs(
-        f_RD_ + (-f_damp_ * gamma3_) / gamma2_
-    )
-    f4_gammaneg_less_1 = lambda f_RD_, f_damp_, gamma3_, gamma2_: jnp.abs(
-        f_RD_ + (f_damp_ * (-1 + jnp.sqrt(1 - (gamma2_) ** 2.0)) * gamma3_) / gamma2_
-    )
     f4 = jax.lax.cond(
-        gamma2 >= 1,
-        f4_gammaneg_gtr_1,
-        f4_gammaneg_less_1,
-        f_RD,
-        f_damp,
-        gamma3,
-        gamma2,
+        gamma2 >= 1, _amp_peak_above, _amp_peak_below, f_RD, f_damp, gamma3, gamma2
     )
     return f1, f2, f3, f4, f_RD, f_damp
 
