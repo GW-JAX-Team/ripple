@@ -139,6 +139,37 @@ def test_generated_code_matches_ripple(function, tmp_path):
     assert error(changed, "wrong") > 1e-4
 
 
+def powers(p, f):
+    """Return terms with roots, logarithms and quotients of products with the frequency."""
+    x = p[0] * f
+    y = p[2] * f  # Negative for one point.
+    return jnp.stack(
+        [
+            jnp.cbrt(x) * p[1],
+            jnp.cbrt(y),
+            x ** (-7 / 3) + p[1] * x ** (2 / 3),
+            y ** (1 / 3),
+            jnp.sqrt(x / p[1]) / jnp.cbrt(x),
+            jnp.log(x**2 / p[1]),
+            (1 + x) / (p[1] * f**3),
+            -jnp.abs(y) / 3.0,
+            p[1] / jnp.cbrt(jnp.sqrt(x)),
+        ]
+    )
+
+
+def test_powers_of_the_frequency_are_computed_once(tmp_path):
+    """The step needs one cube root and one logarithm, and the values stay the same."""
+    source = lane_source.source(powers, POINTS.shape[1], "Kernel")
+    step = source.split("static void step")[1]
+    assert [step.count(f"{name}(") for name in ("cbrt", "log")] == [1, 1]
+    evaluate = _compiled(source, tmp_path)
+    found = np.concatenate([evaluate(POINTS[:2]), evaluate(POINTS[2:])])
+    expected = _portable(powers)
+    assert np.isnan(expected).any()
+    np.testing.assert_allclose(found, expected, rtol=1e-13, atol=0.0)
+
+
 UNARY = {
     "sin": (np.sin, -1e4, 1e4),
     "cos": (np.cos, -1e4, 1e4),

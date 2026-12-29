@@ -6,6 +6,7 @@ Arrays are unrolled, equal expressions are computed once, and unused ones are le
 """
 
 import contextlib
+from fractions import Fraction
 from unittest import mock
 
 import jax
@@ -128,6 +129,8 @@ class _Graph:
 
     def __init__(self):
         self.nodes, self.known, self.varies = [], {}, []
+        # Nodes that are a coefficient times a power of the frequency.
+        self.terms = {}
 
     def node(self, op, *args, extra=None):
         key = (
@@ -185,14 +188,92 @@ class _Graph:
                 return args[1] if args[0] else args[2]
             if args[1] is args[2]:
                 return args[1]
-        return self.node(op, *args)
+        simpler = self.separate(op, args)
+        return self.node(op, *args) if simpler is None else simpler
+
+    def split(self, x):
+        """Return the coefficient and the exponent of a term in the frequency, or None for any other expression."""
+        if not isinstance(x, _Node) or not self.varies[x.value]:
+            return x, Fraction(0)
+        return self.terms.get(x.value)
+
+    def term(self, coefficient, exponent):
+        """Return a coefficient times a power of the frequency."""
+        if not exponent:
+            return coefficient
+        power = self.frequency_power(exponent)
+        if not isinstance(coefficient, _Node) and coefficient == 1:
+            return power
+        out = self.node("mul", coefficient, power)
+        self.terms[out.value] = coefficient, exponent
+        return out
+
+    def frequency_power(self, exponent):
+        """Return a power of the frequency, from its square and cube roots and products."""
+        if exponent < 0:
+            out = self.node("div", 1.0, self.frequency_power(-exponent))
+        elif exponent == 1:
+            out = self.node("frequency")
+        elif exponent in (Fraction(1, 2), Fraction(1, 3)):
+            root = "sqrt" if exponent == Fraction(1, 2) else "cbrt"
+            out = self.node(root, self.frequency_power(Fraction(1)))
+        elif exponent == Fraction(1, 6):
+            out = self.node("sqrt", self.frequency_power(Fraction(1, 3)))
+        else:
+            half = Fraction(int(exponent / 2)) if exponent >= 2 else None
+            first = half or next(
+                x
+                for x in (Fraction(1), Fraction(1, 2), Fraction(1, 3), Fraction(1, 6))
+                if x < exponent
+            )
+            parts = (
+                self.frequency_power(first),
+                self.frequency_power(exponent - first),
+            )
+            out = self.node("mul", *sorted(parts, key=lambda a: a.value))
+        self.terms[out.value] = 1.0, exponent
+        return out
+
+    def separate(self, op, args):
+        """Take the powers of the frequency out of an operation, so that ``setup`` can do the rest.
+
+        The frequency is positive.
+        """
+        if not any(isinstance(a, _Node) and self.varies[a.value] for a in args):
+            return None
+        parts = [self.split(a) for a in args]
+        if op == "div" and parts[1] is not None:
+            (c, n), top = parts[1], parts[0]
+            if top is not None:
+                return self.term(self.scalar("div", top[0], c), top[1] - n)
+            return self.scalar(
+                "mul", args[0], self.term(self.scalar("div", 1.0, c), -n)
+            )
+        if any(x is None for x in parts):
+            return None
+        c, n = parts[0]
+        if op == "mul":
+            return self.term(self.scalar("mul", c, parts[1][0]), n + parts[1][1])
+        if op in ("abs", "neg"):
+            return self.term(self.scalar(op, c), n)
+        if op in ("sqrt", "cbrt"):
+            n /= 2 if op == "sqrt" else 3
+            return self.term(self.scalar(op, c), n) if 6 % n.denominator == 0 else None
+        if op == "log":
+            log = self.node("log", self.frequency_power(Fraction(1)))
+            return self.scalar(
+                "add", self.scalar("log", c), self.scalar("mul", float(n), log)
+            )
+        return None
 
     def power(self, x, exponent):
         """Return a power, by products when the exponent is a multiple of a half or of a third."""
         third = round(3 * exponent)
         if third % 3 and abs(third) <= 32 and third / 3 == exponent:
             # A negative number has no real power of this kind, but it has a cube root.
-            positive = self.scalar("select", self.scalar("ge", x, 0.0), x, float("nan"))
+            c, n = self.split(x) or (x, Fraction(0))
+            c = self.scalar("select", self.scalar("ge", c, 0.0), c, float("nan"))
+            positive = self.term(c, n)
             return self.power(self.scalar("cbrt", positive), float(third))
         double = 2 * exponent
         if double != int(double) or abs(exponent) > 32:
@@ -398,7 +479,7 @@ class _Reader:
         )
 
     def negative(self, x):
-        return self.graph.node("neg", x) if isinstance(x, _Node) else -x
+        return self.graph.scalar("neg", x) if isinstance(x, _Node) else -x
 
     def total(self, x, axes, op="add"):
         rest = [i for i in range(x.ndim) if i not in axes]
@@ -542,6 +623,7 @@ def source(function, size, name):
         closed = jax.make_jaxpr(function)(jnp.ones(size), jnp.asarray(20.0))
     reader = _Reader()
     graph = reader.graph
+    graph.frequency_power(Fraction(1))
     point = np.array([graph.node("point", extra=i) for i in range(size)], dtype=object)
     results = reader.evaluate(
         closed.jaxpr,
