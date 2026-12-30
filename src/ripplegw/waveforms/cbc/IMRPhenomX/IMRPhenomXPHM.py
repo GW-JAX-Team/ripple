@@ -1,7 +1,7 @@
 # Contains material adapted from LALSuite: LALSimIMRPhenomXPHM.c.
 # Modified for ripple; relevant change date 2026-10-14. See NOTICE.md and LICENSE.
 
-from collections.abc import Mapping
+from collections.abc import Callable, Mapping
 from dataclasses import dataclass
 
 import jax
@@ -322,6 +322,13 @@ def twistup(
     )
 
 
+def _all_precession_angles(Mf, setup):
+    """Return the precession angles for emm = 1, 2, 3 and 4."""
+    return jax.vmap(pPrec.compute_evolved_spin_given_setup, in_axes=(None, 0, None))(
+        Mf, jnp.array([1, 2, 3, 4]), setup
+    )
+
+
 def _twist_modes(
     Mf: Float[Array, " n_freq"] | FloatLike,
     mass_1: FloatLike,
@@ -336,10 +343,15 @@ def _twist_modes(
     inclination: FloatLike,
     reference_frequency: float,
     hlm: Complex[Array, "n_modes n_freq"],
+    precession_angles: Callable = _all_precession_angles,
 ) -> tuple[
     Complex[Array, "n_freq n_modes"], Complex[Array, "n_freq n_modes"], FloatLike
 ]:
-    """Return the twisted modes before the polarisation rotation, and the angle of that rotation."""
+    """Return the twisted modes before the polarisation rotation, and the angle of that rotation.
+
+    ``precession_angles`` takes ``Mf`` and the precession constants, and returns alpha,
+    epsilon and cos(beta), each with one row for each of emm = 1, 2, 3 and 4.
+    """
 
     # We are not using multibanding for angles.
     # Default in lalsimulation is True but I will force it to False
@@ -424,9 +436,7 @@ def _twist_modes(
     )
     # Compute precession angles for all 4 unique emm values in a single batched call.
     # Modes 22 and 32 share emm=2, so we only need emm = 1, 2, 3, 4.
-    _batched_angles = jax.vmap(
-        pPrec.compute_evolved_spin_given_setup, in_axes=(None, 0, None)
-    )(Mf, jnp.array([1, 2, 3, 4]), _msa_setup)
+    _batched_angles = precession_angles(Mf, _msa_setup)
     # _batched_angles is a tuple of 3 arrays, each shape (4, N_freq)
     alpha_all = _batched_angles[0]  # (4, N)
     eps_all = _batched_angles[1]  # (4, N)

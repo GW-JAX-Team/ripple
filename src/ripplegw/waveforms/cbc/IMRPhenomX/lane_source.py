@@ -142,7 +142,7 @@ class _Graph:
             self.known[key] = _Node(len(self.nodes))
             self.nodes.append((op, args, extra))
             self.varies.append(
-                op == "frequency"
+                op in ("frequency", "input")
                 or any(isinstance(a, _Node) and self.varies[a.value] for a in args)
             )
         return self.known[key]
@@ -606,29 +606,39 @@ def _statement(index, node):
     return f"const {kind} v{index} = {text};"
 
 
-def source(function, size, name):
+def source(function, size, name, inputs=0):
     """Generate the code of ``function(point, frequency)``, which returns arrays of real numbers.
+
+    With ``inputs``, the function takes a third argument: a vector of values that the caller
+    supplies at each frequency.
 
     Args:
         function: Function of a vector of parameters and of one frequency, traceable by JAX.
         size (int): Number of parameters.
         name (str): Name of the C++ structure that holds the code.
+        inputs (int): Number of values that the caller supplies at each frequency.
 
     Returns:
-        str: A structure with ``setup(point, kept)`` and ``step(frequency, kept, out)``.
+        str: A structure with ``setup(point, kept)`` and ``step(frequency, kept, out)``, or
+        ``step(frequency, kept, input, out)`` if there are inputs.
     """
     if not jax.config.x64_enabled:
         raise RuntimeError("Enable double precision before importing ripple")
     with native_functions():
-        closed = jax.make_jaxpr(function)(jnp.ones(size), jnp.asarray(20.0))
+        extra_argument = (jnp.ones(inputs),) if inputs else ()
+        closed = jax.make_jaxpr(function)(
+            jnp.ones(size), jnp.asarray(20.0), *extra_argument
+        )
     reader = _Reader()
     graph = reader.graph
     graph.frequency_power(Fraction(1))
     point = np.array([graph.node("point", extra=i) for i in range(size)], dtype=object)
+    given = [graph.node("input", extra=i) for i in range(inputs)]
+    given = [np.array(given, dtype=object)] if inputs else []
     results = reader.evaluate(
         closed.jaxpr,
         [np.asarray(c) for c in closed.consts],
-        [point, _filled((), graph.node("frequency"))],
+        [point, _filled((), graph.node("frequency")), *given],
     )
     outputs = [x for r in results for x in np.ravel(_objects(r))]
     if any(isinstance(x, (_Complex, complex)) for x in outputs):
@@ -658,6 +668,8 @@ def source(function, size, name):
             lines.append(f"const V v{i} = point[{extra}];")
         elif op == "frequency":
             lines.append(f"const V v{i} = all(frequency);")
+        elif op == "input":
+            lines.append(f"const V v{i} = input[{extra}];")
         else:
             lines.append(_statement(i, graph.nodes[i]))
     for i, place in kept.items():
@@ -671,13 +683,13 @@ def source(function, size, name):
     tail = [f"out[{i}] = {_token(x)};" for i, x in enumerate(outputs)]
     body = "\n    ".join
     return f"""struct {name} {{
-  static constexpr int parameters = {size}, size = {len(kept)}, outputs = {len(outputs)};
+  static constexpr int parameters = {size}, size = {len(kept)}, outputs = {len(outputs)}{f", inputs = {inputs}" if inputs else ""};
   static void setup(const lanes::V* point, lanes::V* kept) {{
     using namespace lanes;
     {body(setup)}
   }}
   // Every call is inlined here: a call would save and restore all vector registers.
-  __attribute__((flatten)) static void step(double frequency, const lanes::V* kept, lanes::V* out) {{
+  __attribute__((flatten)) static void step(double frequency, const lanes::V* kept, {"const lanes::V* input, " if inputs else ""}lanes::V* out) {{
     using namespace lanes;
     {body([*head, *step, *tail])}
   }}

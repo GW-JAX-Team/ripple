@@ -83,10 +83,10 @@ def twist(p, f):
     )
 
 
-def _compiled(source, folder):
+def _compiled(source, folder, call=CALL):
     """Compile generated code and return a function of a pair of points."""
     path = folder / "kernel.cc"
-    path.write_text(f'#include "lanes.h"\n{source}\n{CALL}')
+    path.write_text(f'#include "lanes.h"\n{source}\n{call}')
     include = Path(lane_source.__file__).parent
     subprocess.run(
         ["c++", "-std=c++17", "-O0", "-shared", "-fPIC", f"-I{include}"]
@@ -137,6 +137,36 @@ def test_generated_code_matches_ripple(function, tmp_path):
     place = sums[-1].start(1)
     changed = f"{setup}static void step{step[:place]}-{step[place + 1 :]}"
     assert error(changed, "wrong") > 1e-4
+
+
+def twist_of(p, f, values):
+    """Return the output of ``twist`` for the given angles, ordered as in ``angles``."""
+    plus, cross, _ = _twist_modes(
+        _mf(p, f), *p[:8], 0.0, p[9], F_REF, jnp.ones((5, 1), dtype=complex),
+        lambda mf, setup: tuple(values.reshape(4, 3).T[:, :, None]),
+    )  # fmt: skip
+    return jnp.stack([*plus[0].real, *plus[0].imag, *cross[0].real, *cross[0].imag])
+
+
+def test_inputs_at_each_frequency(tmp_path):
+    """The step reads the inputs of the caller, and the angles of the twist can be replaced."""
+    size = POINTS.shape[1]
+    source = lane_source.source(angles, size, "Angles") + lane_source.source(
+        twist_of, size, "Kernel", inputs=12
+    )
+    source = f"{source}\n#define STEP(f) Angles::setup(x, other); Angles::step(f, other, q); Kernel::step(f, kept, q, y)"
+    call = CALL.replace(
+        "y[Kernel::outputs];", "y[Kernel::outputs], q[12], other[Angles::size];"
+    )
+    evaluate = _compiled(
+        source, tmp_path, call.replace("Kernel::step(f[n], kept, y)", "STEP(f[n])")
+    )
+    found = np.concatenate([evaluate(POINTS[:2]), evaluate(POINTS[2:])])
+    expected = _portable(lambda p, f: twist_of(p, f, angles(p, f)))
+    assert np.max(np.abs(found - expected)) < 1e-6 * np.abs(expected).max()
+    # The angles matter: other values give another result.
+    other = _portable(lambda p, f: twist_of(p, f, angles(p, f) + 0.01))
+    assert np.max(np.abs(other - expected)) > 1e-3 * np.abs(expected).max()
 
 
 def powers(p, f):
