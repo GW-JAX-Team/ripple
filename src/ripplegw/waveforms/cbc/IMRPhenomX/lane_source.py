@@ -296,6 +296,13 @@ class _Graph:
             return 1.0
         return self.scalar("div", 1.0, result) if exponent < 0 else result
 
+    def vanishes(self, x):
+        """Return whether an expression is a product with an exact zero."""
+        if not isinstance(x, _Node):
+            return x == 0
+        op, args, _ = self.nodes[x.value]
+        return op == "mul" and any(self.vanishes(a) for a in args)
+
     def times(self, x, y):
         """Multiply inside a complex product, where an exact zero stays zero."""
         if any(not isinstance(a, _Node) and a == 0 for a in (x, y)):
@@ -443,7 +450,8 @@ class _Reader:
         if op == "complex":
             if any(isinstance(a, (_Complex, complex)) for a in args):
                 raise TypeError(f"Nested complex number {args}")
-            return _Complex(*args)
+            # JAX writes 1j * x as complex(0 * x, 1 * x). The other part keeps an x that is not finite.
+            return _Complex(*(0.0 if g.vanishes(a) else a for a in args))
         if op in ("real", "imag", "conj"):
             re, im = _parts(args[0])
             return {"real": re, "imag": im, "conj": _Complex(re, self.negative(im))}[op]

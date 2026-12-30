@@ -221,6 +221,23 @@ BINARY = {
 }
 
 
+def rotation(p, f):
+    """Return a phase factor, which JAX writes as the exponential of complex(0 * x, x)."""
+    y = jnp.exp(1j * p[0] * f) * (p[1] + 2j)
+    return jnp.stack([y.real, y.imag])
+
+
+def test_phase_factors_need_no_exponential(tmp_path):
+    """A real part of exactly zero is dropped, and a phase that is not finite still gives NaN."""
+    source = lane_source.source(rotation, 2, "Kernel")
+    assert "sin(" in source and "exp(" not in source
+    points = np.array([[0.013, 1.5], [np.inf, 1.5]])
+    found = _compiled(source, tmp_path)(points)
+    expected = np.exp(1j * points[0, 0] * FREQUENCIES) * (points[0, 1] + 2j)
+    np.testing.assert_allclose(found[0] @ [1, 1j], expected, rtol=1e-13, atol=0.0)
+    assert np.isnan(found[1]).all()
+
+
 def test_vector_functions(tmp_path):
     """The functions of lanes.h agree with numpy and scipy, also at the special values."""
     calls = [f"y[{i}] = {name}(a[{i}]);" for i, name in enumerate(UNARY)]
