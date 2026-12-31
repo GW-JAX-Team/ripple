@@ -1,0 +1,135 @@
+"""Tests of the interpolated precession angles of the native IMRPhenomXPHM kernel."""
+
+import ctypes
+import shutil
+import subprocess
+from pathlib import Path
+
+import jax
+import jax.numpy as jnp
+import numpy as np
+import pytest
+
+from ripplegw.waveforms.cbc.IMRPhenomX import (
+    LALSimIMRPhenomX_precession as precession,
+)
+from ripplegw.waveforms.cbc.IMRPhenomX import slow_angles
+from ripplegw.waveforms.cbc.IMRPhenomX.IMRPhenomXPHM import _twist_modes
+
+F_REF = 20.0
+FREQUENCIES = np.geomspace(20.0, 900.0, 40)
+# Component masses, spins and inclination.
+POINTS = np.array(
+    [
+        [36.0, 29.0, 0.3, -0.2, 0.4, 0.1, 0.5, -0.3, 2.6],
+        [60.0, 12.0, 0.6, 0.3, -0.5, -0.2, 0.1, 0.7, 0.4],
+        [20.0, 19.0, -0.1, 0.7, 0.1, 0.4, -0.4, 0.2, 1.5],
+        [45.0, 8.0, 0.02, 0.85, 0.3, 0.3, 0.3, -0.6, 1.1],
+        # The factor 1 - v S_eff of the nutation rate becomes negative.
+        [36.0, 29.0, 0.1, 0.05, 0.97, -0.08, 0.1, 0.96, 0.8],
+    ]
+)
+CALL = """
+extern "C" int evaluate(const double* point, const double* f, int count, double* out) {
+  using namespace lanes;
+  V x[Full::parameters], y[Full::outputs];
+  for (int i = 0; i < Full::parameters; ++i)
+    for (int k = 0; k < width; ++k) x[i][k] = point[(k % 2) * Full::parameters + i];
+  const panels::Grid grid(f, count);
+  const panels::Wave<Full, Slow, Rebuild> wave(x, grid);
+  for (int n = 0; n < count; ++n) {
+    wave.step(n, y);
+    for (int k = 0; k < 2; ++k)
+      for (int i = 0; i < Full::outputs; ++i) out[(k * count + n) * Full::outputs + i] = y[i][k];
+  }
+  int exact = 0;
+  for (int slot : wave.slot) exact += slot < 0;
+  return exact;
+}
+"""
+
+
+def binary(p):
+    """Return the masses, the spins, the reference phase and the inclination."""
+    return (*(p[i] for i in range(8)), 0.0, p[8])
+
+
+def twist(p, f, *angles):
+    """Return the plus and cross factors of modes of unit size, and the polarisation angle."""
+    seconds = precession.lal_mass_conventions(p[0], p[1])[-1] * precession.MTSUN
+    ones = jnp.ones((5, 1), dtype=complex)
+    plus, cross, zeta = _twist_modes(
+        f[None] * seconds, *binary(p), F_REF, ones, *angles
+    )
+    parts = [*plus[0].real, *plus[0].imag, *cross[0].real, *cross[0].imag, zeta]
+    return (jnp.stack(parts),)
+
+
+def compare(p, g):
+    """Return the rebuilt angles, those of ripple for m = 1, the factor that changes its sign, and wrong angles."""
+    setup = slow_angles.constants(binary(p), F_REF)
+    q = slow_angles.slow(binary(p), F_REF, g)[: slow_angles.FUNCTIONS]
+    seconds = precession.lal_mass_conventions(p[0], p[1])[-1] * precession.MTSUN
+    mf = g * seconds / 2
+    return (
+        jnp.stack(slow_angles.rebuild(binary(p), F_REF, g, q)),
+        jnp.stack(precession.compute_evolved_spin_given_setup(mf, 1, setup)),
+        1 - slow_angles.velocity(binary(p), g) * setup.Seff,
+        jnp.stack(slow_angles.rebuild(binary(p), F_REF, g, q.at[2].multiply(1.01))),
+    )
+
+
+def test_rebuilt_angles_match_ripple():
+    """Without interpolation the angles are those of ripple, also where the nutation rate changes its sign."""
+    part = np.linspace(0.0, 0.999, 60)
+    top = np.asarray(jax.vmap(lambda p: slow_angles.cutoff(binary(p)))(POINTS))
+    g = F_REF + part * (top[:, None] - F_REF)
+    over_g = jax.vmap(compare, in_axes=(None, 0))
+    found, expected, factor, wrong = map(
+        np.asarray, jax.jit(jax.vmap(over_g))(POINTS, g)
+    )
+    assert (factor[-1] < 0).any() and (factor[:-1] > 0).all()
+    assert np.abs(found - expected).max() < 1e-8
+    assert np.abs(wrong - expected).max() > 1e-5
+
+
+@pytest.mark.skipif(shutil.which("c++") is None, reason="needs a compiler")
+def test_interpolated_kernel_matches_ripple(tmp_path):
+    """The kernel agrees with the portable twist, and a changed term does not pass."""
+    source = slow_angles.source(twist, binary, POINTS.shape[1], F_REF)
+    over_f = jax.vmap(lambda p, f: twist(p, f)[0], in_axes=(None, 0))
+    expected = np.asarray(
+        jax.jit(jax.vmap(over_f, in_axes=(0, None)))(POINTS, FREQUENCIES)
+    )
+
+    def evaluate(text, name):
+        path = tmp_path / f"{name}.cc"
+        path.write_text(
+            f'#include "lanes.h"\nnamespace {{\n{text}\n}}\n#include "angle_panels.h"\n{CALL}'
+        )
+        include = Path(slow_angles.__file__).parent
+        command = ["c++", "-std=c++17", "-O0", "-shared", "-fPIC", f"-I{include}"]
+        subprocess.run([*command, str(path), "-o", str(path) + ".so"], check=True)
+        library = ctypes.CDLL(str(path) + ".so")
+        found, exact = [], []
+        for pair in ([0, 1], [2, 3], [4, 4]):
+            out = np.empty((2, *expected.shape[1:]))
+            x = np.ascontiguousarray(POINTS[pair])
+            exact.append(
+                library.evaluate(
+                    x.ctypes.data_as(ctypes.c_void_p),
+                    FREQUENCIES.ctypes.data_as(ctypes.c_void_p),
+                    len(FREQUENCIES),
+                    out.ctypes.data_as(ctypes.c_void_p),
+                )
+            )
+            found.append(out)
+        return np.concatenate(found)[: len(POINTS)], exact
+
+    found, exact = evaluate(source, "right")
+    # Exact values everywhere would pass without any interpolation.
+    assert min(exact) == 0
+    assert np.abs(found - expected).max() < 1e-4
+    # The first slow function, in the structure Slow that comes first.
+    changed = source.replace("out[0] = ", "out[0] = 1.01 * ", 1)
+    assert np.abs(evaluate(changed, "wrong")[0] - expected).max() > 1e-2
