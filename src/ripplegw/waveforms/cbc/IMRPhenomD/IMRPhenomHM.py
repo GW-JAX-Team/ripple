@@ -13,6 +13,7 @@ from ripplegw.conversions import Mc_eta_to_ms
 from ripplegw.interfaces import DistanceScaledWaveform, FrequencyDomainWaveform
 from ripplegw.registry import register
 from ripplegw.typing import ComplexScalar, FloatLike, IntScalar
+from ripplegw.utils.numerics import safe_sqrt
 from ripplegw.utils.spherical_harmonics import (
     compute_sminus2_l2,
     compute_sminus2_l3,
@@ -39,7 +40,8 @@ from ripplegw.waveforms.cbc.IMRPhenomD.IMRPhenomPv2_utils import FinalSpin0815
 # [L.Blancet, arXiv:1310.1528 (Sec. 9.5)]
 # "Spherical hrmonic modes for numerical relativity"
 # List of phase shifts: the index is the azimuthal number m
-CSHIFT = jnp.array([0.0, PI / 2.0, 0.0, -PI / 2.0, PI, PI / 2.0, 0.0])
+# A tuple, not a jax array, so it is not frozen at the precision in force at import.
+CSHIFT = (0.0, PI / 2.0, 0.0, -PI / 2.0, PI, PI / 2.0, 0.0)
 
 
 def gen_IMRPhenomHM(
@@ -82,7 +84,6 @@ def gen_IMRPhenomHM(
         0,
         chi2,
         phi0,
-        frequency_array[1] - frequency_array[0],
         reference_frequency,
         extra_params,
     )
@@ -164,7 +165,6 @@ def XLALSimIMRPhenomHMGethlmModes(
     chi2y: FloatLike,
     chi2z: FloatLike,
     phiRef: FloatLike,
-    deltaF: FloatLike,
     f_ref: FloatLike,
     extraParams: dict[str, Any],
 ) -> Complex[Array, "n_modes n_freq"]:
@@ -183,7 +183,6 @@ def XLALSimIMRPhenomHMGethlmModes(
         chi2y,
         chi2z,
         freqs,
-        deltaF,
         f_ref,
         phiRef,
         ModeArray,
@@ -308,7 +307,6 @@ def init_PhenomHM_Storage(
     chi2y: FloatLike,
     chi2z: FloatLike,
     freqs: Float[Array, " n_freq"],
-    deltaF: FloatLike,
     f_ref: FloatLike,
     phiRef: FloatLike,
     ModeArray: Integer[Array, "n_modes 2"],
@@ -329,7 +327,6 @@ def init_PhenomHM_Storage(
     p["chi2y"] = chi2y
     p["chi2z"] = chi2z
     p["phiRef"] = phiRef
-    p["deltaF"] = deltaF
     p["freqs"] = freqs
     p["f_ref"] = f_ref
     p["Mf_ref"] = f_ref * p["Mtot"] * MTSUN
@@ -381,6 +378,7 @@ def init_PhenomHM_Storage(
     # IMPORTANT: For the PhenomD amplitude calculation, LAL's IMRPhenomDAmpFrequencySequence
     # uses the PhenomD QNM data (QNMData_fRD, QNMData_fdamp) rather than SimRingdownCW_CW07102016.
     # We need to store these separately for use in IMRPhenomHMAmplitude.
+    # The QNM tables stay NumPy, so their precision does not depend on import order.
 
     p["Mf_RD_22_PhenomD"] = (
         jnp.interp(p["finspin"], QNMData_a, QNMData_fRD) / p["finmass"]
@@ -675,7 +673,7 @@ def IMRPhenomHMOnePointFiveSpinPN(
     M2 = M2 / (M_INPUT)
     M = M1 + M2
     eta = M1 * M2 / (M * M)
-    delta = jnp.sqrt(jnp.maximum(1.0 - 4 * eta, 0.0))
+    delta = safe_sqrt(1.0 - 4 * eta)
     Xs = 0.5 * (X1z + X2z)
     Xa = 0.5 * (X1z - X2z)
 
@@ -807,7 +805,7 @@ def IMRPhenomHMPhase(
         ),
     )
 
-    phase = CSHIFT[jnp.abs(mm)] + phi_raw * inv_a + offset
+    phase = jnp.asarray(CSHIFT)[jnp.abs(mm)] + phi_raw * inv_a + offset
 
     return phase
 

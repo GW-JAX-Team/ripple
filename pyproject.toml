@@ -23,6 +23,8 @@ classifiers = [
 dependencies = [
     "jax>=0.8.2",
     "jaxtyping>=0.3.3",
+    "numpy>=1.26",
+    "scipy>=1.13",
 ]
 
 [project.optional-dependencies]
@@ -53,7 +55,6 @@ doc = [
 ]
 
 [project.scripts]
-ripple-benchmark = "ripplegw.benchmarks.timings.timing:main"
 ripplegw-fetch-ephemeris = "ripplegw.waveforms.cw.ephemeris:main"
 
 [project.urls]
@@ -85,8 +86,8 @@ markers = [
 ]
 
 [tool.ruff]
-# Classify the installed package separately from third-party dependencies.
-src = ["src"]
+# Classify the installed package and the benchmark scripts as first-party.
+src = ["src", "benchmarks"]
 
 [tool.ruff.lint]
 extend-select = ["E402"]

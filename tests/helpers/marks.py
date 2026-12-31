@@ -4,9 +4,7 @@ import pytest
 
 import ripplegw
 
-# Eager (un-jitted) calls on these models dispatch about 285,000 operations one
-# at a time: 6-9 s per forward call and 25-30 s per gradient, and the XLA cache
-# cannot speed that up. The jitted forward pass runs the same lines on every build.
+# Eager calls and each extra compile on these models take seconds to minutes.
 HIGHER_MODE_WAVEFORMS = {
     name
     for name in ripplegw.list_waveforms()

@@ -522,7 +522,9 @@ def _bbh_amp_psi(
     Psi -= t0 * ((f * M_s) - Mf_ref) + Psi_ref
     ext_phase_contrib = 2.0 * PI * f * theta_extrinsic[1] - 2 * theta_extrinsic[2]
     Psi += ext_phase_contrib
-    fcut_true = jnp.floor(fM_CUT / M_s / (f[1] - f[0])) * (f[1] - f[0])
+    fcut_true = fM_CUT / M_s
+    if f.shape[0] > 1:
+        fcut_true = jnp.floor(fcut_true / (f[1] - f[0])) * (f[1] - f[0])
     Psi = Psi * jnp.heaviside(fcut_true - f, 0.0) + 2.0 * PI * jnp.heaviside(
         f - fcut_true, 1.0
     )
@@ -703,7 +705,7 @@ class IMRPhenomD_NRTidalv2(AmplitudePhaseWaveform, DistanceScaledWaveform):
     def amplitude(
         self, frequency: Float[Array, " n_freq"], params: Mapping[str, FloatLike]
     ) -> Float[Array, " n_freq"]:
-        """Amplitude of ``h0``. Requires a grid with at least 2 uniformly spaced points."""
+        """Amplitude of ``h0``. Requires a uniformly spaced grid."""
         theta_intrinsic, theta_extrinsic = _split_params(params, self.use_lambda_tildes)
         bbh_amp, _ = _bbh_amp_psi(
             frequency, theta_intrinsic, theta_extrinsic, self.f_ref

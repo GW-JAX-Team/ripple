@@ -1,6 +1,6 @@
 #!/bin/bash -l
 # Submit one GPU job per (model, precision) combination, then chain postprocessing.
-# Usage: bash timings/submit_slurm.sh  (from anywhere — uses this script's directory)
+# Usage: bash benchmarks/submit_slurm.sh  (from anywhere — uses this script's directory)
 
 set -e
 
@@ -32,7 +32,7 @@ for PRECISION in "${PRECISIONS[@]}"; do
             --job-name="ripple-${MODEL}-${PRECISION}" \
             --output="${SCRIPT_DIR}/outdir/${MODEL}_${PRECISION}-%j.out" \
             --parsable \
-            --wrap="cd '${REPO_DIR}' && uv run --extra cuda ripple-benchmark '${MODEL}' --device ${DEVICE} --n-waveforms ${N_WAVEFORMS} --n-runs ${N_RUNS} --precision ${PRECISION}")
+            --wrap="cd '${REPO_DIR}' && uv run --extra cuda python benchmarks/timing.py '${MODEL}' --device ${DEVICE} --n-waveforms ${N_WAVEFORMS} --n-runs ${N_RUNS} --precision ${PRECISION}")
         echo "Submitted ${MODEL} (${PRECISION}): job ${JOB_ID}"
         JOB_IDS+=("${JOB_ID}")
     done
@@ -50,6 +50,6 @@ sbatch \
     --dependency="${DEPENDENCY}" \
     --job-name="ripple-postprocess" \
     --output="${SCRIPT_DIR}/outdir/postprocess-%j.out" \
-    --wrap="cd '${REPO_DIR}' && uv run --group test python src/ripplegw/benchmarks/timings/postprocess.py"
+    --wrap="cd '${REPO_DIR}' && uv run --group test python benchmarks/postprocess.py"
 
 echo "Postprocessing job submitted with dependency on: ${JOB_IDS[*]}"

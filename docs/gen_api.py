@@ -18,7 +18,6 @@ from pathlib import Path
 # Module path prefixes (relative to src/) to exclude from the API docs.
 # Use forward slashes, e.g. "mypkg/internal".
 SKIP_PREFIXES: list[str] = [
-    "ripplegw/benchmarks",
     "ripplegw/utils",
     "ripplegw/waveforms",
 ]

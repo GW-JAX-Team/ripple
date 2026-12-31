@@ -66,7 +66,9 @@ def test_at_unit_distance_matches_dl_equals_one(name, compiled_model):
     assert jnp.array_equal(at_unit["c"], direct["c"])
 
 
-@pytest.mark.parametrize("name", DISTANCE_SCALED_WAVEFORMS)
+@pytest.mark.parametrize(
+    "name", slow_for(DISTANCE_SCALED_WAVEFORMS, HIGHER_MODE_WAVEFORMS)
+)
 def test_distance_scaling_is_inverse_linear(name, compiled_model):
     """``__call__(d_L=D) == at_unit_distance(...) / D``, to floating-point precision."""
     at_unit_distance, wf = compiled_model(name, method="at_unit_distance")

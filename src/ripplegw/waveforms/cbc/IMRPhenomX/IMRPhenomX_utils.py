@@ -4,10 +4,12 @@
 from typing import Optional
 
 import jax.numpy as jnp
+import numpy as np
 from jaxtyping import Array, Float
 
 from ripplegw.constants import MTSUN, PI
 from ripplegw.typing import FloatLike
+from ripplegw.utils.numerics import safe_sqrt
 
 # Dimensionless cutoff frequency for PhenomXAS
 fM_CUT = 0.3
@@ -30,7 +32,7 @@ def get_cutoff_fMs(
     M_s = m1_s + m2_s
     eta_s = m1_s * m2_s / (M_s**2.0)
 
-    delta = jnp.sqrt(jnp.maximum(1.0 - 4.0 * eta_s, 0.0))
+    delta = safe_sqrt(1.0 - 4.0 * eta_s)
     mm1 = 0.5 * (1.0 + delta)
     mm2 = 0.5 * (1.0 - delta)
 
@@ -464,7 +466,7 @@ def Uneqspin_CV(
     chia: FloatLike,
 ) -> FloatLike:
     chia2 = chia * chia
-    delta = jnp.sqrt(jnp.maximum(1.0 - 4.0 * eta, 0.0))
+    delta = safe_sqrt(1.0 - 4.0 * eta)
     eta2 = eta * eta
     eta3 = eta2 * eta
     eta4 = eta3 * eta
@@ -563,7 +565,7 @@ def Amp_Uneqspin_CV(
     S: FloatLike,
     chia: FloatLike,
 ) -> FloatLike:
-    delta = jnp.sqrt(jnp.maximum(1.0 - 4.0 * eta, 0.0))
+    delta = safe_sqrt(1.0 - 4.0 * eta)
     return (
         chia
         * delta
@@ -578,7 +580,7 @@ def Amp_Uneqspin_CV(
     )
 
 
-PhenomX_amp_coeff_table = jnp.array(
+PhenomX_amp_coeff_table = np.array(
     [
         [  # Coeffs for CV_Amp_Ins0 (ind 0)
             -0.015178276424448592,  # No spin
@@ -890,8 +892,10 @@ PhenomX_amp_coeff_table = jnp.array(
         ],
     ]
 )
+# NumPy, not jax, so the precision does not depend on import order (see IMRPhenomD_QNMdata).
+PhenomX_amp_coeff_table.setflags(write=False)
 
-PhenomX_phase_coeff_table = jnp.array(
+PhenomX_phase_coeff_table = np.array(
     [
         [  # Coeffs collocation point 0 of the inspiral phase (ind 0)
             -17294.000000000007,  # No spin
@@ -1558,3 +1562,5 @@ PhenomX_phase_coeff_table = jnp.array(
         ],
     ]
 )
+# NumPy, not jax, so the precision does not depend on import order (see IMRPhenomD_QNMdata).
+PhenomX_phase_coeff_table.setflags(write=False)

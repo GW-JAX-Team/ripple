@@ -4,6 +4,7 @@ than by name -- a new tidal or precessing model is covered automatically.
 
 import jax
 import jax.numpy as jnp
+import numpy as np
 import pytest
 
 jax.config.update("jax_enable_x64", True)
@@ -12,6 +13,7 @@ import ripplegw
 from ripplegw.conversions import ms_to_Mc_eta
 from tests.helpers.config import default_config
 from tests.helpers.grids import grid_for
+from tests.helpers.marks import HIGHER_MODE_WAVEFORMS, slow_for
 from tests.helpers.params import canonical_params
 
 ALL_WAVEFORMS = ripplegw.list_waveforms()
@@ -115,3 +117,22 @@ def test_burst_shape_parameter_boundaries(name, compiled_model):
             _assert_finite(call(axis, canonical_params(wf, **{param: value})))
     if not tested:
         _assert_finite(call(axis, canonical_params(wf)))
+
+
+@pytest.mark.parametrize("name", slow_for(ALL_WAVEFORMS, HIGHER_MODE_WAVEFORMS))
+def test_single_point_axis(name, compiled_model):
+    """An axis of one point has no spacing; the output is still finite."""
+    call, wf = compiled_model(name)
+    axis = grid_for(name, small=True)[:1]
+    out = call(axis, canonical_params(wf))
+    assert out["p"].shape == axis.shape
+    _assert_finite(out)
+
+
+@pytest.mark.parametrize("name", ALL_WAVEFORMS)
+def test_single_point_axis_reads_no_second_point(name):
+    """JAX clamps an out-of-range index; a NumPy axis raises instead."""
+    wf = _INSTANCES[name]
+    axis = np.asarray(grid_for(name, small=True)[:1])
+    out = jax.eval_shape(lambda p: wf(axis, p), canonical_params(wf))
+    assert out["p"].shape == axis.shape

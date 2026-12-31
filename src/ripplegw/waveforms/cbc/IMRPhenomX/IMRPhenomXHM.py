@@ -23,6 +23,7 @@ from typing import Any
 
 import jax
 import jax.numpy as jnp
+import numpy as np
 from jax import Array
 from jaxtyping import Complex, Float
 
@@ -31,6 +32,7 @@ from ripplegw.conversions import Mc_eta_to_ms
 from ripplegw.interfaces import DistanceScaledWaveform, FrequencyDomainWaveform
 from ripplegw.registry import register
 from ripplegw.typing import ComplexLike, FloatLike
+from ripplegw.utils.numerics import safe_sqrt
 from ripplegw.utils.spherical_harmonics import (
     compute_sminus2_l2,
     compute_sminus2_l3,
@@ -324,7 +326,7 @@ def build_pWF22(
     eta = m1_s * m2_s / M_s**2
     eta2 = eta * eta
     eta3 = eta2 * eta
-    delta = jnp.sqrt(jnp.maximum(1.0 - 4.0 * eta, 0.0))
+    delta = safe_sqrt(1.0 - 4.0 * eta)
 
     mm1 = 0.5 * (1.0 + delta)
     mm2 = 0.5 * (1.0 - delta)
@@ -464,7 +466,7 @@ def build_pWF22(
     theta = jnp.array([m1, m2, chi1z, chi2z])
     # IMRPhenomXAS_Phase expects the precomputed 2D coefficient table (shape 13×49),
     # not the PhenomD 1D coefficients from get_XAS_coeffs.
-    phase_coeffs = IMRPhenomX_utils.PhenomX_phase_coeff_table
+    phase_coeffs = jnp.asarray(IMRPhenomX_utils.PhenomX_phase_coeff_table)
     Mf_ref = f_ref * M_s
 
     return dict(  # noqa: C408
@@ -625,9 +627,7 @@ def XLALSimIMRPhenomXPsi4ToStrain(eta: float, STotR: float, dchi: float) -> Floa
         + (13.097315867845788 + 149.30405703643288 * eta - 764.5242164872267 * eta2)
         * S4
     )
-    uneqSpin = (
-        105.37711654943146 * dchi * jnp.sqrt(jnp.maximum(1.0 - 4.0 * eta, 0.0)) * eta2
-    )
+    uneqSpin = 105.37711654943146 * dchi * safe_sqrt(1.0 - 4.0 * eta) * eta2
     return noSpin + eqSpin + uneqSpin
 
 
@@ -1564,7 +1564,7 @@ def _xhm_rd_phase_32_collocpts(
     )
     p1_uneqSpin = (
         dchi
-        * jnp.sqrt(jnp.maximum(1.0 - 4.0 * eta, 0.0))
+        * safe_sqrt(1.0 - 4.0 * eta)
         * eta2
         * (
             641.2473192044652
@@ -1611,9 +1611,7 @@ def _xhm_rd_phase_32_collocpts(
         )
         * S4
     )
-    p2_uneqSpin = (
-        477.51566939885424 * dchi * jnp.sqrt(jnp.maximum(1.0 - 4.0 * eta, 0.0)) * eta2
-    )
+    p2_uneqSpin = 477.51566939885424 * dchi * safe_sqrt(1.0 - 4.0 * eta) * eta2
     p2 = p2_noSpin + p2_eqSpin + p2_uneqSpin
 
     p3_noSpin = (
@@ -1652,9 +1650,7 @@ def _xhm_rd_phase_32_collocpts(
         )
         * S4
     )
-    p3_uneqSpin = (
-        378.2359918274837 * dchi * jnp.sqrt(jnp.maximum(1.0 - 4.0 * eta, 0.0)) * eta2
-    )
+    p3_uneqSpin = 378.2359918274837 * dchi * safe_sqrt(1.0 - 4.0 * eta) * eta2
     p3 = p3_noSpin + p3_eqSpin + p3_uneqSpin
 
     p4_noSpin = 3077.0657367004565 + 64.99844502520415 * eta - 357.38692756785395 * eta2
@@ -1688,9 +1684,7 @@ def _xhm_rd_phase_32_collocpts(
         )
         * S4
     )
-    p4_uneqSpin = (
-        390.5443469721231 * dchi * jnp.sqrt(jnp.maximum(1.0 - 4.0 * eta, 0.0)) * eta2
-    )
+    p4_uneqSpin = 390.5443469721231 * dchi * safe_sqrt(1.0 - 4.0 * eta) * eta2
     p4 = p4_noSpin + p4_eqSpin + p4_uneqSpin
 
     return jnp.array([p1, p2, p3, p4])
@@ -1748,9 +1742,7 @@ def _xhm_rd_phase_32_spheroidal_time_shift(
         )
         * S4
     )
-    uneqSpin = (
-        465.7904934097202 * dchi * jnp.sqrt(jnp.maximum(1.0 - 4.0 * eta, 0.0)) * eta2
-    )
+    uneqSpin = 465.7904934097202 * dchi * safe_sqrt(1.0 - 4.0 * eta) * eta2
     return noSpin + eqSpin + uneqSpin
 
 
@@ -1816,7 +1808,7 @@ def _xhm_rd_phase_32_spheroidal_phase_shift(
         / (-2.950271397057221 + S)
     )
     uneqSpin = (
-        jnp.sqrt(jnp.maximum(1.0 - 4.0 * eta, 0.0))
+        safe_sqrt(1.0 - 4.0 * eta)
         * (
             chi2L * eta**2.5 * (88.56162028006072 - 30.01812659282717 * S)
             + chi2L * eta2 * (43.126266433486435 - 14.617728550838805 * S)
@@ -2100,7 +2092,7 @@ def _compute_32_hlm(
     etaEMR = pWFHM.etaEMR
     m_over_2 = emm * 0.5  # = 1.0 for (3,2)
 
-    amp_coeffs_22 = IMRPhenomX_utils.PhenomX_amp_coeff_table
+    amp_coeffs_22 = jnp.asarray(IMRPhenomX_utils.PhenomX_amp_coeff_table)
 
     # -----------------------------------------------------------------------
     # Step 1: RD amplitude fits (alambda, lambda_, sigma)
@@ -2527,6 +2519,7 @@ def _compute_32_hlm(
             amp_ins(Mf),
             jnp.where(Mf < fIM, amp_inter(Mf), amp_rd(Mf)),
         )
+        amp = jnp.where(amp < 0.0, 0.0, amp)  # LAL clamps negative amplitudes
         ph: FloatLike = jnp.where(
             Mf < fMatchIN,
             phase_ins(Mf),
@@ -2937,13 +2930,14 @@ def xhm_phase_noModeMixing(
 # Section 9: Amplitude fits and evaluation
 # ---------------------------------------------------------------------------
 
-# PNglobalfactor prefactors per mode (modeInt 0=21, 1=33, 2=32, 3=44)
-_AMP_PREFACTORS = [
-    jnp.sqrt(2.0) / 3.0,  # 21
-    0.75 * jnp.sqrt(5.0 / 7.0),  # 33
-    jnp.sqrt(5.0 / 7.0) / 3.0,  # 32
-    4.0 * jnp.sqrt(2.0) / 9.0 * jnp.sqrt(5.0 / 7.0),  # 44
-]
+# PNglobalfactor prefactors per mode (modeInt 0=21, 1=33, 2=32, 3=44).
+# NumPy floats, not jax scalars, so their precision doesn't depend on import order.
+_AMP_PREFACTORS = (
+    np.sqrt(2.0) / 3.0,  # 21
+    0.75 * np.sqrt(5.0 / 7.0),  # 33
+    np.sqrt(5.0 / 7.0) / 3.0,  # 32
+    4.0 * np.sqrt(2.0) / 9.0 * np.sqrt(5.0 / 7.0),  # 44
+)
 
 
 def _xhm_pn_amp_coeffs(
@@ -6604,7 +6598,7 @@ def xhm_amp_noModeMixing(
     amp_r = jax.vmap(rd_amp)(Mf)
 
     result = jnp.where(Mf < fIN, amp_i, jnp.where(Mf < fIM, amp_m, amp_r))
-    return result
+    return jnp.where(result < 0.0, 0.0, result)  # LAL clamps negative amplitudes
 
 
 # ---------------------------------------------------------------------------
@@ -6706,7 +6700,7 @@ def XLALSimIMRPhenomXHMGethlmModes(
             # Overallamp = amp0_dist * ampNorm.  Dividing out amp0_1mpc leaves
             # ampNorm * Amp_internal * fMs^(-7/6) — the same convention used by
             # the higher-mode amplitudes — so generate_xphm can apply amp0 uniformly.
-            amp_coeffs_22 = IMRPhenomX_utils.PhenomX_amp_coeff_table
+            amp_coeffs_22 = jnp.asarray(IMRPhenomX_utils.PhenomX_amp_coeff_table)
             amp0_1mpc = 2.0 * jnp.sqrt(5.0 / (64.0 * PI)) * M_s**2 / (MPC / C)
             amp_22 = (
                 IMRPhenomXAS_Amp(
@@ -6737,6 +6731,12 @@ def XLALSimIMRPhenomXHMGethlmModes(
             #   -mm*phi0 + (mm/2)*phifRef + mm*phi0 = (mm/2)*phifRef_const + mm*phi0
             # This matches LAL's phi0-dependent mode phases (eq. 2364/2368 LALSimIMRPhenomXHM.c).
             hlm_dict[(ell, mm)] = hlm * jnp.exp(1j * ((mm / 2.0) * phifRef + mm * phi0))
+
+    # LAL ends every mode at fCutDef, raised to 0.33 for chi_eff > 0.99
+    f_cut = jnp.where(pWF22["chi_eff"] > 0.99, 0.33, IMRPhenomX_utils.fM_CUT)
+    above_fcut = freqs_geom > f_cut
+    for key, hlm in hlm_dict.items():
+        hlm_dict[key] = jnp.where(above_fcut, 0.0, hlm)
 
     return hlm_dict
 
