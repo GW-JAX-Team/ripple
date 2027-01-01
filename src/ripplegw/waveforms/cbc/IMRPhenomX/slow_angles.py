@@ -17,6 +17,8 @@ from ripplegw.waveforms.cbc.IMRPhenomX import LALSimIMRPhenomX_precession as pre
 from ripplegw.waveforms.cbc.IMRPhenomX import initialize_MSA_system as msa
 
 FUNCTIONS = 12
+# Smallest square root that the rounding error of its argument allows.
+ROOT_FLOOR = 1e-8
 
 
 def constants(binary, f_ref):
@@ -107,19 +109,18 @@ def slow(binary, f_ref, g):
     nc = 2 * whole / part
     # The nutation rate without its factor 1 - v Seff, which can pass through zero. ``rebuild`` divides by it.
     rate = -msa.IMRPhenomX_Return_Psi_dot_MSA(v, 0.0, s.inveta, plus, third)
-    # The amplitudes without the square roots of nc and and, which can pass through zero.
+    # The amplitudes without the square roots of nc and nd, which can pass through zero.
+    # The factor d0 of the first amplitude and the factor ``whole`` of the second one are cancelled by hand.
+    # Each vanishes where the spin passes the axis of L, and 0 / 0 or the rounding error would remain.
+    low = jnp.where(d2 > 0, 4 * d4 / (d2 + root), (d2 - root) / d0)
     amp_c = (
-        c4 * d0 * part
-        - c2 * d0 * (d2 + 2 * d4 - root)
-        - c0 * (2 * d0 * d4 - (d2 + d4) * (d2 - root))
-    )
-    amp_c = amp_c / (d0 * root * part * (1 - nc) * rate)
+        c4 * part - c2 * (d2 + 2 * d4 - root) - c0 * (2 * d4 - (d2 + d4) * low)
+    ) / (root * part * (1 - nc) * rate)
+    # 2 d0 + d2 - root = whole (1 + h) and d2 + 2 d4 + root = whole (1 - h).
+    h = (2 * (d0 + d4) - whole) / (d0 - d4 + root)
     amp_d = (
-        -c4 * d0 * (2 * d0 + d2 - root)
-        + c2 * d0 * (d2 + 2 * d4 + root)
-        + c0 * (2 * d0 * d4 - (d2 + d4) * (d2 + root))
-    )
-    amp_d = amp_d / (root * whole * (d2 + root) * rate)
+        c2 * d0 * (1 - h) - c4 * d0 * (1 + h) + c0 * (2 * d4 + (1 - h) * (d0 - whole))
+    ) / (root * (d2 + root) * rate)
 
     def turning(square):
         """Return a value that changes sign where the spin passes the axis of L or of a spin, and one that tells which."""
@@ -194,7 +195,9 @@ def rebuild(binary, f_ref, g, q):
     """
     s, v = constants(binary, f_ref), velocity(binary, g)
     phiz, zeta, amp_c, amp_d, along_c, along_d, rc, rd, turn, middle, swing, nome = q
-    rc, rd, slowing = jnp.abs(rc), jnp.abs(rd), 1 / (1 - v * s.Seff)
+    # A root and its amplitude vanish together. Below the floor both are only rounding error.
+    rc, rd = jnp.maximum(jnp.abs(rc), ROOT_FLOOR), jnp.maximum(jnp.abs(rd), ROOT_FLOOR)
+    slowing = 1 / (1 - v * s.Seff)
     psi = msa.IMRPhenomX_psiofv(v, v * v, s.psi0, s.psi1, s.psi2, s.g0, s.delta_qq)
     sine, cosine = jnp.sin(2 * psi), jnp.cos(2 * psi)
     # arctan(t) - arctan(r t) = arctan((1 - r) sin(2 psi) / (1 + r + (1 - r) cos(2 psi))) with t = tan(psi).

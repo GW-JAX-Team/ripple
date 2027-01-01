@@ -10,6 +10,7 @@ import jax.numpy as jnp
 import numpy as np
 import pytest
 
+from ripplegw.conversions import Mc_eta_to_ms
 from ripplegw.waveforms.cbc.IMRPhenomX import (
     LALSimIMRPhenomX_precession as precession,
 )
@@ -91,6 +92,24 @@ def test_rebuilt_angles_match_ripple():
     assert (factor[-1] < 0).any() and (factor[:-1] > 0).all()
     assert np.abs(found - expected).max() < 1e-8
     assert np.abs(wrong - expected).max() > 1e-5
+
+
+def test_angles_where_the_spin_passes_the_orbital_axis():
+    """The angles stay finite and smooth at a frequency where a common factor of their terms vanishes."""
+    m1, m2 = Mc_eta_to_ms(jnp.array([29.870673318861172, 0.24739791442804307]))
+    spins = [-0.38734922280922024, -0.27209160843992725, -0.06164263326368825]
+    spins += [0.6367782873725617, -0.5178070140224461, -0.1769580630947873]
+    p = jnp.array([m1, m2, *spins, 2.7349487753118695])
+    g = 57.0 * (1 + np.linspace(-1e-8, 1e-8, 4001))
+
+    def both(g):
+        q = slow_angles.slow(binary(p), F_REF, g)[: slow_angles.FUNCTIONS]
+        return q, jnp.stack(slow_angles.rebuild(binary(p), F_REF, g, q))
+
+    values, angles = map(np.asarray, jax.jit(jax.vmap(both))(g))
+    assert np.isfinite(values).all() and np.isfinite(angles).all()
+    # The second amplitude does not change over such a narrow range.
+    np.testing.assert_allclose(values[:, 3], values[0, 3], rtol=1e-6)
 
 
 @pytest.mark.skipif(shutil.which("c++") is None, reason="needs a compiler")
