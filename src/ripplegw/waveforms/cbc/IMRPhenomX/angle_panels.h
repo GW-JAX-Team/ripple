@@ -86,10 +86,12 @@ struct Grid {
 template <class Full, class Slow, class Rebuild>
 struct Wave {
   static constexpr int functions = Rebuild::inputs;
-  enum { C_ROOT = 6, D_ROOT = 7, SIDE = functions, CUTOFF = functions + 4 };
+  enum { C_ROOT = 6, D_ROOT = 7, SIDE = functions, CUTOFF = functions + 4, OMEGAZ5 = functions + 5 };
   const Grid& grid;
   V full[Full::size], slow[Slow::size], table[cells][nodes][functions];
   int used = 0;
+  // The points without usable precession angles. Their values have no meaning, and no panel is halved for them.
+  lanes::M refused{};
   // For each smallest panel: the level and the table of the panel that covers it. The table -1 is for exact values.
   int level[cells], slot[cells];
 
@@ -122,7 +124,8 @@ struct Wave {
     auto& out = table[used];
     for (int k = 0; k < nodes; ++k) {
       Slow::step(a.node[k], slow, value);
-      if (!k && !any(value[CUTOFF] >= a.low)) {
+      if (!k) refused = value[OMEGAZ5] > 1;
+      if (!k && !any((value[CUTOFF] >= a.low) & ~refused)) {
         // No mode of any point needs this panel. The step still reads it, so it gets one set of values.
         for (auto& row : out) std::memcpy(row, value, sizeof row);
         return true;
@@ -144,7 +147,7 @@ struct Wave {
       Rebuild::step(a.check[c], angles, value, one);
       Rebuild::step(a.check[c], angles, near, two);
       for (int i = 0; i < 3; ++i)
-        if (any(~(lanes::abs(one[i] - two[i]) < RIPPLE_PANEL_CHECK) & (value[CUTOFF] >= a.low))) return false;
+        if (any(~(lanes::abs(one[i] - two[i]) < RIPPLE_PANEL_CHECK) & (value[CUTOFF] >= a.low) & ~refused)) return false;
     }
     return true;
   }

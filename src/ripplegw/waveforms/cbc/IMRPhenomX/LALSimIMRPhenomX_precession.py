@@ -561,6 +561,12 @@ class MSAPrecessionSetup:
     constants_L_4: FloatLike
     S1_norm_2: FloatLike
     S2_norm_2: FloatLike
+    # The coefficient before the truncation of the expansion sets it to zero.
+    Omegaz5: FloatLike
+
+
+# LAL does not use the MSA angles above this size of Omegaz5.
+LARGEST_OMEGAZ5 = 1000.0
 
 
 def compute_msa_precession_setup(
@@ -717,6 +723,7 @@ def compute_msa_precession_setup(
         constants_L_4=msa_init[29],
         S1_norm_2=msa_init[30],
         S2_norm_2=msa_init[31],
+        Omegaz5=msa_init[34],
     )
 
 

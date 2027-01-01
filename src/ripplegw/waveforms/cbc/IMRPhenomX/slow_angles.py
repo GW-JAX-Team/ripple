@@ -52,7 +52,7 @@ def cutoff(binary):
 
 
 def slow(binary, f_ref, g):
-    """Return the slow functions, four values that fix the signs of two of them, and the cutoff.
+    """Return the slow functions, four values that fix the signs of two of them, the cutoff, and the size of Omegaz5.
 
     Args:
         binary: Arguments of ``_twist_modes`` from the first mass to the inclination.
@@ -60,7 +60,8 @@ def slow(binary, f_ref, g):
         g: Frequency of the mode with m = 2 in Hz.
 
     Returns:
-        Array: The ``FUNCTIONS`` slow functions and five more values that only the kernel needs.
+        Array: The ``FUNCTIONS`` slow functions and six more values that only the kernel needs.
+            The last one is above 1 for a binary without usable angles.
     """
     s, v = constants(binary, f_ref), velocity(binary, g)
     orbital = s.eta / v
@@ -177,6 +178,7 @@ def slow(binary, f_ref, g):
             *turning(minus),
             *turning(plus),
             cutoff(binary),
+            jnp.abs(s.Omegaz5) / precession.LARGEST_OMEGAZ5,
         ]
     )
 

@@ -15,9 +15,26 @@ from ripplegw.waveforms.cbc.IMRPhenomX import (
     LALSimIMRPhenomX_precession as precession,
 )
 from ripplegw.waveforms.cbc.IMRPhenomX import slow_angles
-from ripplegw.waveforms.cbc.IMRPhenomX.IMRPhenomXPHM import _twist_modes
+from ripplegw.waveforms.cbc.IMRPhenomX.IMRPhenomXPHM import (
+    _twist_modes,
+    msa_angles_fail,
+)
 
 F_REF = 20.0
+# A binary for which LAL has no MSA angles: the chirp mass, the symmetric mass ratio, the spins and the inclination.
+REFUSED = [
+    17.48385098872788,
+    0.17497299446581446,
+    0.06040637387592876,
+    -0.060971215699233874,
+    -0.07046989952558672,
+]
+REFUSED += [
+    0.15231131565577988,
+    0.6823636876645965,
+    -0.32584551531075856,
+    1.5228668317158163,
+]
 FREQUENCIES = np.geomspace(20.0, 900.0, 40)
 # Component masses, spins and inclination.
 POINTS = np.array(
@@ -31,7 +48,7 @@ POINTS = np.array(
     ]
 )
 CALL = """
-extern "C" int evaluate(const double* point, const double* f, int count, double* out) {
+extern "C" int evaluate(const double* point, const double* f, int count, double* out, int* refused) {
   using namespace lanes;
   V x[Full::parameters], y[Full::outputs];
   for (int i = 0; i < Full::parameters; ++i)
@@ -45,6 +62,7 @@ extern "C" int evaluate(const double* point, const double* f, int count, double*
   }
   int exact = 0;
   for (int slot : wave.slot) exact += slot < 0;
+  for (int k = 0; k < 2; ++k) refused[k] = wave.refused[k] != 0;
   return exact;
 }
 """
@@ -53,6 +71,12 @@ extern "C" int evaluate(const double* point, const double* f, int count, double*
 def binary(p):
     """Return the masses, the spins, the reference phase and the inclination."""
     return (*(p[i] for i in range(8)), 0.0, p[8])
+
+
+def refused_point():
+    """Return the binary without MSA angles in the layout of ``POINTS``."""
+    m1, m2 = Mc_eta_to_ms(jnp.array(REFUSED[:2]))
+    return np.array([m1, m2, *REFUSED[2:]])
 
 
 def twist(p, f, *angles):
@@ -112,6 +136,14 @@ def test_angles_where_the_spin_passes_the_orbital_axis():
     np.testing.assert_allclose(values[:, 3], values[0, 3], rtol=1e-6)
 
 
+def test_binaries_without_angles():
+    """Only the binary that LAL refuses fails the test, also next to it."""
+    fail = jax.jit(jax.vmap(lambda p: msa_angles_fail(*p[:8], F_REF)))
+    assert not np.asarray(fail(POINTS)).any()
+    near = refused_point() * (1 + 1e-6 * np.linspace(-1, 1, 9)[:, None])
+    assert np.asarray(fail(near)).all()
+
+
 @pytest.mark.skipif(shutil.which("c++") is None, reason="needs a compiler")
 def test_interpolated_kernel_matches_ripple(tmp_path):
     """The kernel agrees with the portable twist, and a changed term does not pass."""
@@ -120,6 +152,8 @@ def test_interpolated_kernel_matches_ripple(tmp_path):
     expected = np.asarray(
         jax.jit(jax.vmap(over_f, in_axes=(0, None)))(POINTS, FREQUENCIES)
     )
+
+    points = np.concatenate([POINTS, refused_point()[None]])
 
     def evaluate(text, name):
         path = tmp_path / f"{name}.cc"
@@ -130,25 +164,31 @@ def test_interpolated_kernel_matches_ripple(tmp_path):
         command = ["c++", "-std=c++17", "-O0", "-shared", "-fPIC", f"-I{include}"]
         subprocess.run([*command, str(path), "-o", str(path) + ".so"], check=True)
         library = ctypes.CDLL(str(path) + ".so")
-        found, exact = [], []
-        for pair in ([0, 1], [2, 3], [4, 4]):
+        found, exact, refused = [], [], []
+        for pair in ([0, 1], [2, 3], [4, 4], [4, 5]):
             out = np.empty((2, *expected.shape[1:]))
-            x = np.ascontiguousarray(POINTS[pair])
+            x, flags = np.ascontiguousarray(points[pair]), np.empty(2, np.int32)
             exact.append(
                 library.evaluate(
                     x.ctypes.data_as(ctypes.c_void_p),
                     FREQUENCIES.ctypes.data_as(ctypes.c_void_p),
                     len(FREQUENCIES),
                     out.ctypes.data_as(ctypes.c_void_p),
+                    flags.ctypes.data_as(ctypes.c_void_p),
                 )
             )
             found.append(out)
-        return np.concatenate(found)[: len(POINTS)], exact
+            refused += list(flags)
+        return np.concatenate(found), exact, refused
 
-    found, exact = evaluate(source, "right")
+    found, exact, refused = evaluate(source, "right")
     # Exact values everywhere would pass without any interpolation.
     assert min(exact) == 0
-    assert np.abs(found - expected).max() < 1e-4
+    # The point without angles does not change the panels of the point next to it.
+    assert exact[3] == exact[2]
+    assert refused == [0] * 7 + [1]
+    expected = expected[[0, 1, 2, 3, 4, 4, 4]]
+    assert np.abs(found[:7] - expected).max() < 1e-4
     # The first slow function, in the structure Slow that comes first.
     changed = source.replace("out[0] = ", "out[0] = 1.01 * ", 1)
-    assert np.abs(evaluate(changed, "wrong")[0] - expected).max() > 1e-2
+    assert np.abs(evaluate(changed, "wrong")[0][:7] - expected).max() > 1e-2

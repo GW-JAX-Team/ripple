@@ -705,6 +705,7 @@ def IMRPhenomX_Initialize_MSA_System(
             S2_norm_2,
             S1L_pav,
             S2L_pav,
+            Omegaz5,
         ]
     )
 

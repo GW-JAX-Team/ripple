@@ -6,7 +6,7 @@ from dataclasses import dataclass
 
 import jax
 import jax.numpy as jnp
-from jaxtyping import Array, Complex, Float
+from jaxtyping import Array, Bool, Complex, Float
 
 import ripplegw.waveforms.cbc.IMRPhenomX.LALSimIMRPhenomX_precession as pPrec
 from ripplegw.constants import MPC, MRSUN, MTSUN
@@ -327,6 +327,50 @@ def _all_precession_angles(Mf, setup):
     return jax.vmap(pPrec.compute_evolved_spin_given_setup, in_axes=(None, 0, None))(
         Mf, jnp.array([1, 2, 3, 4]), setup
     )
+
+
+def msa_angles_fail(
+    mass_1: FloatLike,
+    mass_2: FloatLike,
+    chi1x: FloatLike,
+    chi1y: FloatLike,
+    chi1z: FloatLike,
+    chi2x: FloatLike,
+    chi2y: FloatLike,
+    chi2z: FloatLike,
+    reference_frequency: float,
+) -> Bool[Array, ""]:
+    """Return whether the binary has no usable MSA precession angles.
+
+    The test is that of LAL. Its default version then changes to the NNLO angles, and version 222 refuses the
+    binary. ``IMRPhenomXPHM`` has only the MSA angles, so its waveform has no meaning for such a binary.
+
+    Args:
+        mass_1: First mass in solar masses.
+        mass_2: Second mass in solar masses.
+        chi1x: Spin of the first mass along x.
+        chi1y: Spin of the first mass along y.
+        chi1z: Spin of the first mass along z.
+        chi2x: Spin of the second mass along x.
+        chi2y: Spin of the second mass along y.
+        chi2z: Spin of the second mass along z.
+        reference_frequency: Reference frequency in Hz.
+
+    Returns:
+        Array: True if the angles are not usable.
+    """
+    constants = IMRPhenomX_Initialize_MSA_System(
+        mass_1=mass_1,
+        mass_2=mass_2,
+        chi1x=chi1x,
+        chi1y=chi1y,
+        chi1z=chi1z,
+        chi2x=chi2x,
+        chi2y=chi2y,
+        chi2z=chi2z,
+        reference_frequency=reference_frequency,
+    )
+    return jnp.abs(constants[34]) > pPrec.LARGEST_OMEGAZ5
 
 
 def _twist_modes(
