@@ -192,3 +192,34 @@ def test_interpolated_kernel_matches_ripple(tmp_path):
     # The first slow function, in the structure Slow that comes first.
     changed = source.replace("out[0] = ", "out[0] = 1.01 * ", 1)
     assert np.abs(evaluate(changed, "wrong")[0][:7] - expected).max() > 1e-2
+
+
+@pytest.mark.skipif(shutil.which("c++") is None, reason="needs a compiler")
+def test_weights_at_a_node(tmp_path):
+    """A frequency on a node takes the value of this node, and the weights next to it are close."""
+    path = tmp_path / "weights.cc"
+    path.write_text("""#include "angle_panels.h"
+extern "C" void weights(double x, const double* at, double* out) { panels::Grid::weights(x, at, out); }
+""")
+    include = Path(slow_angles.__file__).parent
+    subprocess.run(
+        ["c++", "-std=c++17", "-shared", "-fPIC", f"-I{include}", str(path)]
+        + ["-o", str(tmp_path / "weights.so")],
+        check=True,
+    )
+    library = ctypes.CDLL(str(tmp_path / "weights.so"))
+    nodes = 3 + 0.2 * np.cos(np.pi * (np.arange(6) + 0.5) / 6)
+
+    def weights(x):
+        out = np.empty(6)
+        library.weights(
+            ctypes.c_double(x),
+            nodes.ctypes.data_as(ctypes.c_void_p),
+            out.ctypes.data_as(ctypes.c_void_p),
+        )
+        return out
+
+    for k, node in enumerate(nodes):
+        np.testing.assert_array_equal(weights(node), np.eye(6)[k])
+        near = weights(np.nextafter(node, 4))
+        np.testing.assert_allclose(near, np.eye(6)[k], rtol=0.0, atol=1e-13)

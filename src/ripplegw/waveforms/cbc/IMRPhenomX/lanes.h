@@ -79,7 +79,7 @@ inline V atan(V x) {
 inline V atan2(V y, V x) {
   const V a = atan(y / x);
   const V turn = copysign(all(3.14159265358979323846), y);
-  return pick((x == 0) & (y == 0), pick(bits(x) < 0, turn, y), pick(x < 0, a + turn, a));
+  return pick((x == 0) & (y == 0), pick(bits(x) < 0, turn, y), pick(bits(x) < 0, a + turn, a));
 }
 inline V asin(V x) { return atan2(x, sqrt((1.0 - x) * (1.0 + x))); }
 inline V acos(V x) { return 2.0 * atan2(sqrt(1.0 - x), sqrt(1.0 + x)); }

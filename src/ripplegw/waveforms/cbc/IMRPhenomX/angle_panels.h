@@ -42,6 +42,12 @@ struct Grid {
 
   // The functions times g are interpolated, so the weights hold the ratio of the frequencies.
   static void weights(double x, const double* at, double* out) {
+    for (int k = 0; k < nodes; ++k)
+      if (x == at[k]) {
+        std::fill(out, out + nodes, 0.0);
+        out[k] = 1;
+        return;
+      }
     double total = 0;
     for (int k = 0; k < nodes; ++k) {
       const double angle = M_PI * (k + 0.5) / nodes;

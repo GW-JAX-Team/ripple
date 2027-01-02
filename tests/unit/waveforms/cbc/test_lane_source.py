@@ -308,3 +308,26 @@ def test_unsupported_operation_is_refused():
     """An operation without a translation raises an error."""
     with pytest.raises(ValueError, match="Unsupported operation"):
         lane_source.source(lambda p, f: jax.scipy.special.gammaln(p) * f, 2, "Kernel")
+
+
+def test_atan2_of_signed_zeros(tmp_path):
+    """The result agrees with NumPy for zeros of both signs, in all quadrants and on the axes."""
+    path = tmp_path / "atan2.cc"
+    path.write_text("""#include "lanes.h"
+extern "C" double turn(double y, double x) { return lanes::atan2(lanes::all(y), lanes::all(x))[0]; }
+""")
+    include = Path(lane_source.__file__).parent
+    subprocess.run(
+        ["c++", "-std=c++17", "-shared", "-fPIC", f"-I{include}", str(path)]
+        + ["-o", str(tmp_path / "atan2.so")],
+        check=True,
+    )
+    turn = ctypes.CDLL(str(tmp_path / "atan2.so")).turn
+    turn.argtypes, turn.restype = [ctypes.c_double] * 2, ctypes.c_double
+    values = [0.0, 1e-300, 1.0, 2.5, 1e300]
+    values += [-x for x in values]
+    y, x = (a.ravel() for a in np.meshgrid(values, values))
+    found = np.array([turn(*pair) for pair in zip(y, x, strict=True)])
+    expected = np.arctan2(y, x)
+    np.testing.assert_allclose(found, expected, rtol=1e-15, atol=0.0)
+    np.testing.assert_array_equal(np.signbit(found), np.signbit(expected))
